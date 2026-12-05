@@ -80,7 +80,7 @@ function htmlMail(naam) {
           <p style="margin:0 0 32px;font:13px/1.4 Arial,sans-serif;color:#c9a14a;">Ex special forces · The Tactical RESET</p>
         </td></tr>
         <tr><td style="padding:18px 32px;border-top:1px solid #2b261d;font:12px/1.6 Arial,sans-serif;color:#8a8273;">
-          <a href="mailto:stephen@tacticalreset.nl" style="color:#8a8273;">stephen@tacticalreset.nl</a> · <a href="https://tacticalreset.nl" style="color:#8a8273;">tacticalreset.nl</a><br>
+          <a href="mailto:stephen@tacticalreset.nl" style="color:#8a8273;">stephen@tacticalreset.nl</a> · <a href="https://www.tacticalreset.nl" style="color:#8a8273;">tacticalreset.nl</a><br>
           JobDefense BV, Tilburg · KvK 92637388
         </td></tr>
       </table>

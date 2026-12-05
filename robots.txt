@@ -1,3 +1,3 @@
 User-agent: *
 Allow: /
-Sitemap: https://tacticalreset.nl/sitemap.xml
+Sitemap: https://www.tacticalreset.nl/sitemap.xml
