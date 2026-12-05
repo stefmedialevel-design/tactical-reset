@@ -38,10 +38,8 @@ Je aanmelding voor The Tactical RESET is binnen. Dank je voor je eerlijke antwoo
 
 Wat gebeurt er nu?
 01. Ik lees je aanmelding persoonlijk.
-
-Eerlijk is eerlijk: niet iedere aanmelding leidt tot een plek. The Tactical RESET is een intensief, persoonlijk traject met maximaal twee deelnemers tegelijk. Daarom kijk ik zorgvuldig of het programma op dit moment bij je past en of ik je echt verder kan helpen.
-
-Past het, dan neem ik persoonlijk contact met je op voor de volgende stap.
+02. Eerlijk is eerlijk: niet iedere aanmelding leidt tot een plek. The Tactical RESET is een intensief, persoonlijk traject met maximaal twee deelnemers tegelijk. Daarom kijk ik zorgvuldig of het programma op dit moment bij je past en of ik je echt verder kan helpen.
+03. Past het, dan neem ik persoonlijk contact met je op voor de volgende stap.
 
 Heb je in de tussentijd een vraag? Beantwoord dan gewoon deze mail.
 
@@ -75,11 +73,9 @@ function htmlMail(naam) {
           <p style="margin:0 0 16px;font:15px/1.6 Arial,sans-serif;color:#e9e4d8;">Hoi ${n},</p>
           <p style="margin:0 0 24px;font:15px/1.6 Arial,sans-serif;color:#e9e4d8;">Je aanmelding voor The Tactical RESET is binnen. Dank je voor je eerlijke antwoorden.</p>
           <p style="margin:0 0 14px;font:700 13px/1.4 Arial,sans-serif;letter-spacing:1.5px;text-transform:uppercase;color:#ffffff;">Wat gebeurt er nu?</p>
-          <table role="presentation" cellpadding="0" cellspacing="0">${step("01", "Ik lees je aanmelding persoonlijk.")}
+          <table role="presentation" cellpadding="0" cellspacing="0">${step("01", "Ik lees je aanmelding persoonlijk.")}${step("02", "Eerlijk is eerlijk: niet iedere aanmelding leidt tot een plek. The Tactical RESET is een intensief, persoonlijk traject met maximaal twee deelnemers tegelijk. Daarom kijk ik zorgvuldig of het programma op dit moment bij je past en of ik je echt verder kan helpen.")}${step("03", "Past het, dan neem ik persoonlijk contact met je op voor de volgende stap.")}
           </table>
-          <p style="margin:12px 0 16px;font:15px/1.6 Arial,sans-serif;color:#e9e4d8;">Eerlijk is eerlijk: niet iedere aanmelding leidt tot een plek. The Tactical RESET is een intensief, persoonlijk traject met maximaal twee deelnemers tegelijk. Daarom kijk ik zorgvuldig of het programma op dit moment bij je past en of ik je echt verder kan helpen.</p>
-          <p style="margin:0 0 16px;font:15px/1.6 Arial,sans-serif;color:#e9e4d8;">Past het, dan neem ik persoonlijk contact met je op voor de volgende stap.</p>
-          <p style="margin:0 0 28px;font:15px/1.6 Arial,sans-serif;color:#e9e4d8;">Heb je in de tussentijd een vraag? Beantwoord dan gewoon deze mail.</p>
+          <p style="margin:12px 0 28px;font:15px/1.6 Arial,sans-serif;color:#e9e4d8;">Heb je in de tussentijd een vraag? Beantwoord dan gewoon deze mail.</p>
           <p style="margin:0 0 4px;font:700 15px/1.4 Arial,sans-serif;color:#ffffff;">Stephen Franzen</p>
           <p style="margin:0 0 32px;font:13px/1.4 Arial,sans-serif;color:#c9a14a;">Ex special forces · The Tactical RESET</p>
         </td></tr>
