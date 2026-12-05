@@ -5,6 +5,20 @@
 /* INSTELLING: plak hier je eigen Formspree-adres (zie LEESMIJ.md).
    Voorbeeld: "https://formspree.io/f/abcdwxyz"                      */
 const FORM_ENDPOINT = "https://formspree.io/f/mgayeoob";
+// Bevestigingsmail naar de klant (zie api/bevestiging.js). Mag mislukken zonder dat de aanmelding mislukt.
+const CONFIRM_ENDPOINT = "/api/bevestiging";
+
+function sendConfirmation(form) {
+  const f = form.elements;
+  try {
+    fetch(CONFIRM_ENDPOINT, {
+      method: "POST",
+      keepalive: true,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ voornaam: f["Voornaam"].value, email: f["email"].value, _gotcha: f["_gotcha"].value }),
+    }).catch(() => {});
+  } catch (e) { /* stil negeren */ }
+}
 
 (() => {
   const root = document.documentElement;
@@ -184,6 +198,7 @@ const FORM_ENDPOINT = "https://formspree.io/f/mgayeoob";
     try {
       const res = await fetch(FORM_ENDPOINT, { method: "POST", body: new FormData(form), headers: { Accept: "application/json" } });
       if (!res.ok) throw new Error(String(res.status));
+      sendConfirmation(form);
       form.hidden = true;
       const done = document.getElementById("form-done");
       done.classList.add("show");

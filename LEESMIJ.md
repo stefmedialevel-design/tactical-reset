@@ -50,3 +50,8 @@ Elke wijziging die je later op GitHub opslaat, zet Vercel automatisch online.
 ## Nog in te vullen
 
 - `privacy.html`: alleen de vestigingsplaats (Tilburg) staat erin. Voeg eventueel straat en huisnummer toe.
+
+## Bevestigingsmail naar de klant (Resend)
+Na een aanmelding krijgt de klant automatisch een bevestigingsmail. Dat regelt `api/bevestiging.js` via Resend.
+Werkt pas als in Vercel → Settings → Environment Variables de variabele `RESEND_API_KEY` staat
+en het domein tacticalreset.nl in Resend is geverifieerd. De tekst van de mail pas je aan in `api/bevestiging.js`.
