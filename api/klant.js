@@ -123,16 +123,19 @@ function pagina(k, token) {
   }
 
   /* Nazorg-sessies */
-  if (f === "nazorg") {
-    const sessies = (k.sessies || []).slice(0, 3);
-    while (sessies.length < 3) sessies.push({});
+  const sessies = (k.sessies || []).slice(0, 3);
+  while (sessies.length < 3) sessies.push({});
+  const sessieLijst = () => {
     const nu = K.vandaag();
-    blokken.push(blok("Je 3 sessies", `<ol class="kp-sessies">${sessies.map((s, i) => {
+    return `<ol class="kp-sessies">${sessies.map((s, i) => {
       const geweest = K.geldigeDatum(s.datum) && s.datum < nu;
       const wanneer = K.geldigeDatum(s.datum) ? `${esc(K.datumLang(s.datum))}${s.tijd ? `, ${esc(s.tijd)} uur` : ""}` : "Plannen we samen";
       return `<li class="${geweest ? "is-klaar" : ""}"><span class="kp-nr">${i + 1}</span><div><strong>${wanneer}</strong>${s.waar ? `<span class="kp-sub">${esc(s.waar)}</span>` : ""}${geweest ? `<span class="kp-sub">Geweest</span>` : ""}</div></li>`;
-    }).join("")}</ol>`));
-  }
+    }).join("")}</ol>`;
+  };
+  if (f === "nazorg") blokken.push(blok("Je 3 sessies", sessieLijst()));
+  const nazorgVooraf = f !== "nazorg" && sessies.some((s) => K.geldigeDatum(s.datum));
+
 
   /* Data */
   if (f !== "nazorg") {
@@ -182,6 +185,9 @@ function pagina(k, token) {
     blokken.push(blok("Paklijst", `<ul class="kp-pak" data-paklijst="${esc(k.id)}">${items.map((it, i) => `<li><label><input type="checkbox" data-i="${i}"><span>${esc(it)}</span></label></li>`).join("")}</ul>
       <p class="kp-klein">Eten, drinken en verblijf zijn geregeld. Twijfel je? Laat het thuis.</p>`));
   }
+
+  /* Al geplande nazorg: rustig onderaan, zodat de klant de data kan vastzetten */
+  if (nazorgVooraf) blokken.push(blok("Na de reset: je 3 sessies", sessieLijst()));
 
   /* Factuur */
   if (heeftFactuur) {
