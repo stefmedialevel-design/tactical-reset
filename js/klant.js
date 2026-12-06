@@ -14,8 +14,7 @@
     });
   }
 
-  var form = document.querySelector("[data-vlucht]");
-  if (form) {
+  document.querySelectorAll("[data-vlucht]").forEach(function (form) {
     form.addEventListener("submit", function (e) {
       e.preventDefault();
       var melding = form.querySelector("[data-melding]");
@@ -25,14 +24,14 @@
       fetch(location.pathname, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ heen: form.heen.value, terug: form.terug.value }),
+        body: JSON.stringify(Object.fromEntries(new FormData(form))),
       }).then(function (r) {
         if (!r.ok) throw new Error();
         location.reload();
       }).catch(function () {
         knop.disabled = false;
-        melding.textContent = "Dat lukte niet. Probeer het opnieuw of mail het me.";
+        melding.textContent = "Dat lukte niet. Controleer de velden of mail het me.";
       });
     });
-  }
+  });
 })();

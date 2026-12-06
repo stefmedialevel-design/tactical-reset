@@ -4,6 +4,7 @@
   Na het inloggen staat er 12 uur een beveiligde cookie (HttpOnly, Secure, SameSite=Strict).
 */
 const K = require("./_lib/kern");
+const F = require("./_lib/factuur");
 
 const MAX_PDF = 3 * 1024 * 1024; // 3 MB
 
@@ -40,7 +41,11 @@ module.exports = async function handler(req, res) {
         const klanten = (await Promise.all(ids.map(K.klantOpId))).filter(Boolean);
         klanten.forEach((k) => (k.fase = K.fase(k)));
         klanten.sort((a, c) => String(c.aankomst || "9").localeCompare(String(a.aankomst || "9")));
-        return res.status(200).json({ klanten, paklijst: K.STANDAARD_PAKLIJST });
+        // Voorstel voor het volgende factuurnummer: TR-<jaar>-<hoogste + 1>
+        const jaar = K.vandaag().slice(0, 4);
+        const hoogste = klanten.map((k) => (String(k.factuur?.nummer || "").match(new RegExp(`^TR-${jaar}-(\\d+)$`)) || [])[1]).filter(Boolean).map(Number);
+        const volgendNummer = `TR-${jaar}-${String((hoogste.length ? Math.max(...hoogste) : 0) + 1).padStart(3, "0")}`;
+        return res.status(200).json({ klanten, paklijst: K.STANDAARD_PAKLIJST, volgendNummer, prijs: F.PRIJS_STANDAARD });
       }
       case "opslaan": {
         const inv = b.klant || {};
@@ -67,11 +72,17 @@ module.exports = async function handler(req, res) {
           sessies: [0, 1, 2].map((i) => ({ datum: d(inv.sessies?.[i]?.datum), tijd: t(inv.sessies?.[i]?.tijd), waar: K.tekst(inv.sessies?.[i]?.waar, 120) })),
         });
         const f = inv.factuur || {};
-        k.factuur = { ...(k.factuur || {}), nummer: K.tekst(f.nummer, 40), bedrag: K.tekst(f.bedrag, 20), vervaldatum: d(f.vervaldatum), betaald: !!f.betaald };
+        k.factuur = {
+          ...(k.factuur || {}),
+          nummer: K.tekst(f.nummer, 40), datum: d(f.datum), vervaldatum: d(f.vervaldatum), betaald: !!f.betaald,
+          prijs: K.tekst(f.prijs, 20), btwPct: [21, 9, 0].includes(Number(f.btwPct)) ? Number(f.btwPct) : 21,
+          bedrijf: K.tekst(f.bedrijf, 120), tav: K.tekst(f.tav, 120), straat: K.tekst(f.straat, 120), postcode: K.tekst(f.postcode, 120),
+          land: K.tekst(f.land, 60), kvk: K.tekst(f.kvk, 20), btwnr: K.tekst(f.btwnr, 30), referentie: K.tekst(f.referentie, 60),
+        };
         // Vlucht alleen overschrijven als Stephen hem in het formulier heeft aangepast,
         // zodat een vlucht die de klant intussen heeft doorgegeven niet verloren gaat.
         const v = inv.vlucht || {}, was = inv.vluchtOrigineel || {};
-        if (v.heen !== was.heen || v.terug !== was.terug) k.vlucht = { heen: K.tekst(v.heen, 80), terug: K.tekst(v.terug, 80), door: "stephen" };
+        if (K.VLUCHT_VELDEN.some((f) => (v[f] || "") !== (was[f] || ""))) k.vlucht = K.schoneVlucht(v, "stephen");
         await K.bewaarKlant(k);
         return res.status(200).json({ ok: true, klant: k });
       }
