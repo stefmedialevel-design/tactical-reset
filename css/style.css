@@ -453,9 +453,24 @@ html[data-nav-open] .nav-toggle__bars::after { width: 1.625rem; transform: trans
    Foto als heldere band bovenaan (loper zichtbaar), tekst eronder op donker. */
 @media (max-width: 767px) {
   .hero { min-height: 0; justify-content: flex-start; padding: calc(var(--header-h) + 34svh) 0 3.5rem; }
-  .hero__bg { inset: 0 0 auto 0; height: 60svh; background-position: 71% 62%; animation: none; transform: none; }
+  .hero__bg { inset: 0 0 auto 0; height: 60svh; background-position: 54% 40%; animation: none; transform: none; }
   .hero::after { background:
       linear-gradient(180deg, rgb(12 11 9 / .7) 0%, rgb(12 11 9 / 0) 22%),
       linear-gradient(180deg, rgb(12 11 9 / 0) 0, rgb(12 11 9 / .15) 28svh, rgb(12 11 9 / .85) 46svh, var(--c-ink) 60svh); }
   .hero__scroll { display: none; }
+}
+
+/* ---------- Ronde 2b: hero met eigen foto (staand) ----------
+   Desktop: foto als paneel rechts, loopt links over in donker. */
+@media (min-width: 1024px) {
+  .hero { background: var(--c-ink); }
+  .hero__bg { left: auto; width: 60%; background: url("../img/hero.webp") 52% 38% / cover no-repeat; }
+  .hero::after { background:
+      linear-gradient(90deg, var(--c-ink) 40%, rgb(12 11 9 / .55) 52%, rgb(12 11 9 / 0) 68%),
+      linear-gradient(0deg, var(--c-ink) 0%, rgb(12 11 9 / 0) 26%),
+      linear-gradient(180deg, rgb(12 11 9 / .55) 0%, rgb(12 11 9 / 0) 18%); }
+  .hero__emblem { align-self: end; }
+}
+@media (min-width: 768px) and (max-width: 1023px) {
+  .hero__bg { background-position: 52% 35%; }
 }
