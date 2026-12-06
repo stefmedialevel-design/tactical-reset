@@ -9,6 +9,8 @@
 const K = require("./_lib/kern");
 const F = require("./_lib/factuur");
 const { esc } = K;
+// Ophogen bij elke wijziging in css/klant.css of js/klant.js, zodat browsers de nieuwe versie laden.
+const VERSIE = "4";
 
 module.exports = async function handler(req, res) {
   K.priveHeaders(res);
@@ -18,23 +20,34 @@ module.exports = async function handler(req, res) {
   if (!klant) return fout(res, 404, "Deze link werkt niet (meer). Neem contact op met Stephen voor een nieuwe link.");
 
   if (req.method === "POST") {
-    if (!K.zelfdeSite(req)) return res.status(403).json({ ok: false });
+    // Werkt met JavaScript (JSON) en zonder (gewoon formulier): dan sturen we terug naar de pagina.
+    const viaJs = String(req.headers["content-type"] || "").includes("application/json");
+    const meld = (status, tekst) => viaJs ? res.status(status).json({ ok: false, fout: tekst }) : fout(res, status, tekst, token);
+    if (!K.zelfdeSite(req)) return meld(403, "Dit verzoek is geweigerd. Ververs de pagina en probeer het opnieuw.");
     const b = K.leesBody(req);
-    if (b.formulier === "factuur") {
-      // Na uitgifte staat de factuur vast; wijzigen gaat dan via Stephen.
-      if (F.compleet(klant.factuur) || klant.factuur?.heeftPdf) return res.status(409).json({ ok: false });
-      const g = F.schoneGegevens(b, K);
-      if (!F.gegevensCompleet(g)) return res.status(400).json({ ok: false });
-      klant.factuur = { ...(klant.factuur || {}), ...g, door: "klant" };
-      await F.geefUit(klant, K);
-    } else {
-      const v = K.schoneVlucht(b, "klant");
-      if (!K.vluchtCompleet(v)) return res.status(400).json({ ok: false });
-      klant.vlucht = v;
+    try {
+      if (b.formulier === "factuur") {
+        // Na uitgifte staat de factuur vast; wijzigen gaat dan via Stephen.
+        if (F.compleet(klant.factuur) || klant.factuur?.heeftPdf) return meld(409, "Je factuur is al aangemaakt. Klopt er iets niet? Mail het me, dan pas ik het aan.");
+        const g = F.schoneGegevens(b, K);
+        if (!F.gegevensCompleet(g)) return meld(400, g.soort === "particulier" ? "Vul je naam, straat en huisnummer, en postcode en plaats in." : "Vul de bedrijfsnaam, straat en huisnummer, en postcode en plaats in.");
+        klant.factuur = { ...(klant.factuur || {}), ...g, door: "klant" };
+        await F.geefUit(klant, K);
+      } else {
+        const v = K.schoneVlucht(b, "klant");
+        if (!K.vluchtCompleet(v)) return meld(400, "Vul het vluchtnummer, de datum en de landingstijd van je heenvlucht in.");
+        klant.vlucht = v;
+      }
+      await K.bewaarKlant(klant);
+    } catch (e) {
+      console.error("Opslaan klantpagina mislukt:", e);
+      return meld(503, "Opslaan lukte even niet. Probeer het over een minuut opnieuw, of mail het me.");
     }
-    await K.bewaarKlant(klant);
-    return res.status(200).json({ ok: true });
+    if (viaJs) return res.status(200).json({ ok: true });
+    res.setHeader("Location", `/k/${token}`);
+    return res.status(303).end();
   }
+
   if (req.method !== "GET") return res.status(405).end();
 
   if (req.query.factuur) {
@@ -70,19 +83,19 @@ function kop(titel) {
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/css/klant.css?v=1">
+<link rel="stylesheet" href="/css/klant.css?v=${VERSIE}">
 </head>
 <body>
 <header class="kp-top"><div class="kp-wrap"><span class="kp-brand"><img src="/img/beeldmerk.png" alt="" width="32" height="32">Tactical <span>Reset</span></span></div></header>`;
 }
 const voet = `<footer class="kp-voet"><div class="kp-wrap">Deze pagina is alleen voor jou. Deel de link niet. · <a href="/privacy">Privacy</a><br>The Tactical RESET · JobDefense BV, Tilburg</div></footer>`;
 
-function fout(res, status, bericht) {
+function fout(res, status, bericht, terug) {
   res.setHeader("Content-Type", "text/html; charset=utf-8");
   res.setHeader("Content-Security-Policy", CSP);
   return res.status(status).send(`${kop("Link")}
-<main class="kp-wrap kp-main"><section class="kp-held"><p class="kp-eyebrow">The Tactical RESET</p><h1>Even niet.</h1><p class="kp-lead">${esc(bericht)}</p>
-<p><a class="kp-link" href="mailto:${esc(K.CONTACT.email)}">${esc(K.CONTACT.email)}</a></p></section></main>${voet}</body></html>`);
+<main class="kp-wrap kp-main"><section class="kp-held"><p class="kp-eyebrow">The Tactical RESET</p><h1>${terug ? "Nog niet gelukt." : "Even niet."}</h1><p class="kp-lead">${esc(bericht)}</p>
+<p>${terug ? `<a class="kp-knop" href="/k/${esc(terug)}">Terug naar je pagina</a>` : `<a class="kp-link" href="mailto:${esc(K.CONTACT.email)}">${esc(K.CONTACT.email)}</a>`}</p></section></main>${voet}</body></html>`);
 }
 
 
@@ -194,7 +207,7 @@ function pagina(k, token) {
 ${blokken.join("\n")}
 </main>
 ${voet}
-<script src="/js/klant.js?v=1" defer></script>
+<script src="/js/klant.js?v=${VERSIE}" defer></script>
 </body></html>`;
 }
 
