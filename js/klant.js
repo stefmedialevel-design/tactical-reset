@@ -14,6 +14,14 @@
     });
   }
 
+  // Betaalgegevens kopiëren
+  document.querySelectorAll("[data-kopieer]").forEach(function (knop) {
+    knop.addEventListener("click", function () {
+      var klaar = function () { var oud = knop.textContent; knop.textContent = "Gekopieerd"; setTimeout(function () { knop.textContent = oud; }, 1500); };
+      if (navigator.clipboard) navigator.clipboard.writeText(knop.getAttribute("data-kopieer")).then(klaar, function () {});
+    });
+  });
+
   // Factuur op bedrijf of op eigen naam: alleen de velden tonen die nodig zijn.
   document.querySelectorAll("[data-factuurform]").forEach(function (form) {
     function wissel() {

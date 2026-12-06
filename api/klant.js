@@ -10,7 +10,7 @@ const K = require("./_lib/kern");
 const F = require("./_lib/factuur");
 const { esc } = K;
 // Ophogen bij elke wijziging in css/klant.css of js/klant.js, zodat browsers de nieuwe versie laden.
-const VERSIE = "4";
+const VERSIE = "5";
 
 module.exports = async function handler(req, res) {
   K.priveHeaders(res);
@@ -164,7 +164,7 @@ function pagina(k, token) {
     else taken.push({
       klaar: !!fac.betaald,
       titel: "Factuur betalen",
-      uitleg: fac.betaald ? "Betaald. Dank je." : `${verval ? `Graag vóór ${esc(K.datumKort(verval))}. ` : ""}<a href="#factuur">Naar de factuur</a>`,
+      uitleg: fac.betaald ? "Betaald. Dank je." : `${totaal ? esc(totaal) + " overmaken" : "Overmaken"}${verval ? ` vóór ${esc(K.datumKort(verval))}` : ""}. <a href="#factuur">Betaalgegevens</a>`,
     });
     if (intake.link || intake.ingevuld) taken.push({
       klaar: !!intake.ingevuld,
@@ -186,10 +186,22 @@ function pagina(k, token) {
   /* Factuur */
   if (heeftFactuur) {
     const sub = [totaal, !fac.betaald && verval ? "betalen vóór " + esc(K.datumKort(verval)) : ""].filter(Boolean).join(" · ");
+    const kopieer = (label, waarde) => `<div><dt>${label}</dt><dd><span>${esc(waarde)}</span><button type="button" class="kp-kopieer" data-kopieer="${esc(waarde)}">Kopieer</button></dd></div>`;
+    const betalen = fac.betaald ? "" : `
+      <div class="kp-betalen">
+        <p class="kp-betalen__kop">Zo betaal je</p>
+        ${fac.betaallink ? `<a class="kp-knop" href="${esc(fac.betaallink)}" target="_blank" rel="noopener noreferrer">Betaal nu${totaal ? " " + esc(totaal) : ""}</a><p class="kp-klein">Of maak het bedrag zelf over:</p>` : `<p class="kp-klein" style="margin-top:0">Maak het bedrag over naar:</p>`}
+        <dl class="kp-bank">
+          ${totaal ? kopieer("Bedrag", totaal.replace("€ ", "")) : ""}
+          ${kopieer("IBAN", F.VAST.iban)}
+          <div><dt>Ten name van</dt><dd><span>${esc(F.VAST.bedrijf)}</span></dd></div>
+          ${fac.nummer ? kopieer("Kenmerk", fac.nummer) : ""}
+        </dl>
+      </div>`;
     blokken.push(blok("Factuur", `<div class="kp-factuur" id="factuur">
       <div><strong>${fac.nummer ? "Factuur " + esc(fac.nummer) : "Factuur"}</strong>${sub ? `<span class="kp-sub">${sub}</span>` : ""}</div>
       <span class="kp-status ${fac.betaald ? "is-betaald" : ""}">${fac.betaald ? "Betaald" : "Open"}</span>
-      <a class="kp-knop kp-knop--rand" href="${factuurUrl}">Download PDF</a></div>`));
+      <a class="kp-knop kp-knop--rand" href="${factuurUrl}">Download PDF</a></div>${betalen}`));
   }
 
   /* Contact */
@@ -198,7 +210,6 @@ function pagina(k, token) {
   blokken.push(blok("Contact", `<div class="kp-contact">
     <p><strong>${esc(K.CONTACT.naam)}</strong><span class="kp-sub">Je enige aanspreekpunt</span></p>
     <p>${tel ? `<a href="tel:${esc(telHref)}">${esc(tel)}</a><br>` : ""}<a href="mailto:${esc(K.CONTACT.email)}">${esc(K.CONTACT.email)}</a></p>
-    ${tel && f !== "nazorg" ? `<p class="kp-nood"><strong>Noodgeval?</strong> Bel me direct, dag en nacht: <a href="tel:${esc(telHref)}">${esc(tel)}</a>. Bij acuut gevaar in Spanje: <a href="tel:112">112</a>.</p>` : ""}
   </div>`));
 
   return `${kop("Jouw RESET")}

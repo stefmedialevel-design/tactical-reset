@@ -78,6 +78,7 @@ module.exports = async function handler(req, res) {
           ...gegevens,
           // Een eenmaal uitgegeven nummer en datum worden nooit leeggemaakt.
           nummer: K.tekst(f.nummer, 40) || k.factuur?.nummer || "", datum: d(f.datum) || k.factuur?.datum || "", vervaldatum: d(f.vervaldatum), betaald: !!f.betaald,
+          betaallink: /^https:\/\/\S+$/.test(String(f.betaallink || "").trim()) ? K.tekst(f.betaallink, 500) : "",
           prijs: K.tekst(f.prijs, 20), btwPct: [21, 9, 0].includes(Number(f.btwPct)) ? Number(f.btwPct) : 21,
         };
         // Hetzelfde factuurnummer mag maar bij één klant staan.
