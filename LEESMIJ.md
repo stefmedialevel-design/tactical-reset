@@ -66,9 +66,11 @@ Bestanden: `api/klant.js` (de klantpagina), `api/beheer.js` + `beheer.html` + `j
 `api/_lib/kern.js` (gedeeld), `css/klant.css`, `css/beheer.css`, `js/klant.js`.
 
 Eenmalig instellen in Vercel:
-1. **Storage → Create Database → Upstash (Redis)**, gratis plan, regio **Frankfurt (eu-central-1)**. Koppel hem aan dit project.
-   Vercel zet dan zelf `KV_REST_API_URL` en `KV_REST_API_TOKEN` klaar.
-2. **Settings → Environment Variables**:
+1. Maak een gratis account op https://console.upstash.com (geen creditcard nodig) en maak een **Redis**-database,
+   type Regional, regio **Frankfurt (eu-central-1)**, plan **Free**. Kopieer onder **REST API** de URL en de token.
+2. **Vercel → Settings → Environment Variables**:
+   - `UPSTASH_REDIS_REST_URL`: de URL uit Upstash.
+   - `UPSTASH_REDIS_REST_TOKEN`: de token uit Upstash.
    - `BEHEER_WACHTWOORD`: een lang wachtwoord (minimaal 12 tekens, liefst 20+). Bewaar het in je wachtwoordmanager.
    - `CONTACT_TELEFOON` (optioneel): alleen nodig als het noodnummer moet afwijken van +31 6 22 41 30 14.
 3. Opnieuw deployen.

@@ -2,8 +2,8 @@
   Gedeelde hulpfuncties voor de klantpagina (/k/...) en het beheer (/beheer).
   Bestanden in api/_lib worden door Vercel niet als losse URL gepubliceerd.
 
-  Opslag: Upstash Redis (Vercel → Storage → Upstash Redis, regio Frankfurt).
-  Vercel zet daarbij zelf KV_REST_API_URL en KV_REST_API_TOKEN in je project.
+  Opslag: Upstash Redis, gratis plan, regio Frankfurt (console.upstash.com).
+  In Vercel: UPSTASH_REDIS_REST_URL en UPSTASH_REDIS_REST_TOKEN (KV_REST_API_* werkt ook).
 */
 const crypto = require("crypto");
 
