@@ -93,9 +93,9 @@
           <label class="kp-veld">Factuurnummer<input name="factuur.nummer" maxlength="40" placeholder="Automatisch"></label>
           <label class="kp-veld">Factuurdatum<input name="factuur.datum" type="date"></label>
           <label class="kp-veld">Vervaldatum (leeg = +14 dagen)<input name="factuur.vervaldatum" type="date"></label>
-          <label class="kp-veld">Prijs ex btw<input name="factuur.prijs" maxlength="20" placeholder="5.450,00"></label>
+          <label class="kp-veld">Prijs ex btw<input name="factuur.prijs" maxlength="20" placeholder="5.450,00" inputmode="decimal"></label>
           <label class="kp-veld">Btw<select name="factuur.btwPct"><option value="21">21%</option><option value="9">9%</option><option value="0">0% / verlegd</option></select></label>
-          <label class="kp-veld">Totaal incl. btw<input data-totaal readonly tabindex="-1"></label>
+          <label class="kp-veld">Of: totaal incl. btw<input data-totaal inputmode="decimal" placeholder="6.594,50"></label>
         </div>
         <div class="bh-rij3">
           <label class="kp-veld">Op naam van<select name="factuur.soort"><option value="bedrijf">Bedrijf</option><option value="particulier">Particulier</option></select></label>

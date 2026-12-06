@@ -41,18 +41,17 @@ module.exports = async function handler(req, res) {
         const klanten = (await Promise.all(ids.map(K.klantOpId))).filter(Boolean);
         klanten.forEach((k) => (k.fase = K.fase(k)));
         klanten.sort((a, c) => String(c.aankomst || "9").localeCompare(String(a.aankomst || "9")));
-        const volgendNummer = F.volgendNummer(klanten, K.vandaag().slice(0, 4));
+        const jaar = K.vandaag().slice(0, 4);
+        const volgendNummer = F.volgendNummer(klanten, jaar, await F.teller(K, jaar));
         return res.status(200).json({ klanten, paklijst: K.STANDAARD_PAKLIJST, volgendNummer, prijs: F.PRIJS_STANDAARD });
       }
       case "opslaan": {
         const inv = b.klant || {};
         let k = inv.id ? await K.klantOpId(inv.id) : null;
         if (inv.id && !k) return res.status(404).json({ fout: "Klant niet gevonden." });
-        if (!k) {
-          k = { id: K.nieuwId(), token: K.nieuwToken(), aangemaakt: new Date().toISOString() };
-          await K.redis("SET", `link:${k.token}`, k.id);
-          await K.redis("SADD", "klanten", k.id);
-        }
+        if (!K.tekst(inv.voornaam, 60)) return res.status(400).json({ fout: "Vul een voornaam in." });
+        const nieuw = !k;
+        if (!k) k = { id: K.nieuwId(), token: K.nieuwToken(), aangemaakt: new Date().toISOString() };
         const d = (v) => (K.geldigeDatum(v) ? v : "");
         const t = (v) => (/^\d{2}:\d{2}$/.test(v || "") ? v : "");
         Object.assign(k, {
@@ -81,12 +80,24 @@ module.exports = async function handler(req, res) {
           nummer: K.tekst(f.nummer, 40) || k.factuur?.nummer || "", datum: d(f.datum) || k.factuur?.datum || "", vervaldatum: d(f.vervaldatum), betaald: !!f.betaald,
           prijs: K.tekst(f.prijs, 20), btwPct: [21, 9, 0].includes(Number(f.btwPct)) ? Number(f.btwPct) : 21,
         };
+        // Hetzelfde factuurnummer mag maar bij één klant staan.
+        if (k.factuur.nummer) {
+          const ids = (await K.redis("SMEMBERS", "klanten")) || [];
+          const anderen = (await Promise.all(ids.filter((i) => i !== k.id).map(K.klantOpId))).filter(Boolean);
+          const dubbel = anderen.find((x) => x.factuur?.nummer === k.factuur.nummer);
+          if (dubbel) return res.status(409).json({ fout: `Factuurnummer ${k.factuur.nummer} staat al bij ${dubbel.voornaam || "een andere klant"}.` });
+        }
         await F.geefUit(k, K);
+        await F.onthoudNummer(K, k.factuur.nummer);
         // Vlucht alleen overschrijven als Stephen hem in het formulier heeft aangepast,
         // zodat een vlucht die de klant intussen heeft doorgegeven niet verloren gaat.
         const v = inv.vlucht || {}, was = inv.vluchtOrigineel || {};
         if (K.VLUCHT_VELDEN.some((f) => (v[f] || "") !== (was[f] || ""))) k.vlucht = K.schoneVlucht(v, "stephen");
         await K.bewaarKlant(k);
+        if (nieuw) {
+          await K.redis("SET", `link:${k.token}`, k.id);
+          await K.redis("SADD", "klanten", k.id);
+        }
         return res.status(200).json({ ok: true, klant: k });
       }
       case "factuur": {

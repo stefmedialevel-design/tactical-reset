@@ -71,11 +71,19 @@ function gegevensCompleet(f) {
   return !!(naam && f.straat && f.postcode);
 }
 
-// Volgend factuurnummer: TR-<jaar>-<hoogste nummer van dat jaar + 1>
-function volgendNummer(klanten, jaar) {
-  const re = new RegExp(`^TR-${jaar}-(\\d+)$`);
-  const nrs = klanten.map((k) => (String(k?.factuur?.nummer || "").match(re) || [])[1]).filter(Boolean).map(Number);
-  return `TR-${jaar}-${String((nrs.length ? Math.max(...nrs) : 0) + 1).padStart(3, "0")}`;
+// Volgend factuurnummer: TR-<jaar>-<hoogste nummer van dat jaar + 1>.
+// De teller staat los van de klanten, zodat een verwijderde klant zijn nummer niet vrijgeeft.
+const nrVan = (nummer, jaar) => Number((String(nummer || "").match(new RegExp(`^TR-${jaar}-(\\d+)$`)) || [])[1] || 0);
+function volgendNummer(klanten, jaar, teller = 0) {
+  const hoogste = Math.max(Number(teller) || 0, ...klanten.map((k) => nrVan(k?.factuur?.nummer, jaar)));
+  return `TR-${jaar}-${String(hoogste + 1).padStart(3, "0")}`;
+}
+async function teller(K, jaar) { return Number(await K.redis("GET", `factuurteller:${jaar}`)) || 0; }
+// Onthoud het hoogste uitgegeven nummer van dat jaar.
+async function onthoudNummer(K, nummer) {
+  const m = String(nummer || "").match(/^TR-(\d{4})-(\d+)$/);
+  if (!m) return;
+  if (Number(m[2]) > (await teller(K, m[1]))) await K.redis("SET", `factuurteller:${m[1]}`, Number(m[2]));
 }
 
 // Geeft de factuur uit zodra de gegevens compleet zijn: nummer en datum worden dan vastgezet.
@@ -88,10 +96,12 @@ async function geefUit(k, K) {
   if (!f.nummer) {
     const ids = (await K.redis("SMEMBERS", "klanten")) || [];
     const klanten = (await Promise.all(ids.map(K.klantOpId))).filter((x) => x && x.id !== k.id);
-    f.nummer = volgendNummer(klanten, vandaag.slice(0, 4));
+    const jaar = vandaag.slice(0, 4);
+    f.nummer = volgendNummer(klanten, jaar, await teller(K, jaar));
   }
   if (!f.datum) f.datum = vandaag;
   f.uitgegeven = new Date().toISOString();
+  await onthoudNummer(K, f.nummer);
   return true;
 }
 
@@ -259,4 +269,4 @@ function maakFactuurPdf(k) {
   });
 }
 
-module.exports = { maakFactuurPdf, bedragen, geld, compleet, vervaldatum, PRIJS_STANDAARD, VAST, KLANT_VELDEN, schoneGegevens, gegevensCompleet, volgendNummer, geefUit };
+module.exports = { maakFactuurPdf, bedragen, geld, compleet, vervaldatum, PRIJS_STANDAARD, VAST, KLANT_VELDEN, schoneGegevens, gegevensCompleet, volgendNummer, geefUit, teller, onthoudNummer };

@@ -79,8 +79,15 @@
 
   function open(k) {
     huidig = k;
-    form.reset();
     melding("klant", "");
+    vul(k);
+    toonKlantDelen();
+    toon("klant");
+  }
+
+  // Formulier vullen met de gegevens zoals ze opgeslagen zijn
+  function vul(k) {
+    form.reset();
     Array.prototype.forEach.call(form.elements, function (el) {
       if (!el.name) return;
       var v = k ? waarde(k, el.name) : undefined;
@@ -91,8 +98,6 @@
     if (!k || !k.paklijst) veld("paklijst").value = standaardPak;
     veld("factuur.nummer").placeholder = "Automatisch (" + volgendNummer + ")";
     rekenTotaal();
-    toonKlantDelen();
-    toon("klant");
   }
 
   function toonKlantDelen() {
@@ -122,13 +127,22 @@
 
   /* Totaal incl. btw live tonen */
   function getal(t) { t = String(t || "").replace(/[^\d,.-]/g, ""); if (t.indexOf(",") > -1) t = t.replace(/\./g, "").replace(",", "."); else if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, ""); return parseFloat(t) || 0; }
+  var bedrag = function (n) { return n.toLocaleString("nl-NL", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+  var pct = function () { return Number(veld("factuur.btwPct").value); };
+  // Prijs ex btw → totaal incl. btw
   function rekenTotaal() {
     var prijs = veld("factuur.prijs").value ? getal(veld("factuur.prijs").value) : 5450;
-    var tot = Math.round(prijs * (100 + Number(veld("factuur.btwPct").value))) / 100;
-    $("[data-totaal]").value = "€ " + tot.toLocaleString("nl-NL", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    $("[data-totaal]").value = "€ " + bedrag(Math.round(prijs * (100 + pct())) / 100);
+  }
+  // Totaal incl. btw → prijs ex btw (Nederlandse notatie: 6.594,50 of € 6594,50)
+  function rekenPrijs() {
+    var tot = getal($("[data-totaal]").value);
+    if (tot > 0) veld("factuur.prijs").value = bedrag(Math.round(tot / (1 + pct() / 100) * 100) / 100);
   }
   veld("factuur.prijs").addEventListener("input", rekenTotaal);
   veld("factuur.btwPct").addEventListener("change", rekenTotaal);
+  $("[data-totaal]").addEventListener("input", rekenPrijs);
+  $("[data-totaal]").addEventListener("blur", rekenTotaal);
 
   $("[data-kopieer]").addEventListener("click", function (e) { kopieer(linkVan(huidig), e.target); });
 
@@ -145,6 +159,7 @@
     api({ actie: "opslaan", klant: k }).then(function (d) {
       var nieuw = !huidig;
       huidig = d.klant;
+      vul(huidig);
       toonKlantDelen();
       melding("klant", nieuw ? "Opgeslagen. De persoonlijke link staat bovenaan." : "Opgeslagen.");
       if (nieuw) window.scrollTo(0, 0);
