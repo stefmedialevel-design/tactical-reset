@@ -212,6 +212,7 @@ function sendConfirmation(form) {
       const res = await fetch(FORM_ENDPOINT, { method: "POST", body: new FormData(form), headers: { Accept: "application/json" } });
       if (!res.ok) throw new Error(String(res.status));
       sendConfirmation(form);
+      if (window.trTrackLead) window.trTrackLead();
       form.hidden = true;
       const done = document.getElementById("form-done");
       done.classList.add("show");

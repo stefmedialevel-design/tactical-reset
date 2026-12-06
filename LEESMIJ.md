@@ -55,3 +55,10 @@ Elke wijziging die je later op GitHub opslaat, zet Vercel automatisch online.
 Na een aanmelding krijgt de klant automatisch een bevestigingsmail. Dat regelt `api/bevestiging.js` via Resend.
 Werkt pas als in Vercel → Settings → Environment Variables de variabele `RESEND_API_KEY` staat
 en het domein tacticalreset.nl in Resend is geverifieerd. De tekst van de mail pas je aan in `api/bevestiging.js`.
+
+## Advertentie-pixels (Meta en LinkedIn) en cookiebanner
+De Meta Pixel en de LinkedIn Insight Tag staan in `js/consent.js`. Ze laden pas nadat een bezoeker op **Accepteren** klikt.
+1. Vul bovenaan `js/consent.js` je nummers in: `META_PIXEL_ID` (Meta Events Manager) en `LINKEDIN_PARTNER_ID` (LinkedIn Campaign Manager → Insight Tag).
+2. Zolang beide leeg zijn, verschijnt er geen cookiebanner en wordt er niets geladen.
+3. Na een geslaagde aanmelding stuurt de site het signaal "Lead" naar Meta (en naar LinkedIn als `LINKEDIN_CONVERSION_ID` is ingevuld). Persoonsgegevens worden niet gedeeld.
+4. Bezoekers kunnen hun keuze wijzigen via "Cookie-instellingen" in de footer.
