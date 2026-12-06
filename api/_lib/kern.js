@@ -132,6 +132,20 @@ function priveHeaders(res) {
   res.setHeader("X-Robots-Tag", "noindex, nofollow, noarchive");
 }
 
+/* ---------- Vluchtgegevens (vult de klant zelf in) ---------- */
+const VLUCHT_VELDEN = ["heenNr", "heenDatum", "heenTijd", "terugNr", "terugDatum", "terugTijd"];
+function schoneVlucht(b, door) {
+  const v = { door };
+  for (const veld of VLUCHT_VELDEN) {
+    const w = String(b?.[veld] ?? "").trim();
+    if (veld.endsWith("Nr")) v[veld] = tekst(w, 12).toUpperCase();
+    else if (veld.endsWith("Datum")) v[veld] = geldigeDatum(w) ? w : "";
+    else v[veld] = /^\d{2}:\d{2}$/.test(w) ? w : "";
+  }
+  return v;
+}
+const vluchtCompleet = (v) => !!(v && v.heenNr && v.heenDatum && v.heenTijd);
+
 const CONTACT = {
   naam: "Stephen Franzen",
   email: process.env.CONTACT_EMAIL || "stephen@tacticalreset.nl",
@@ -142,5 +156,5 @@ module.exports = {
   redis, nieuwToken, nieuwId, geldigToken, klantOpId, klantOpToken, bewaarKlant, STANDAARD_PAKLIJST,
   vandaag, geldigeDatum, datumLang, datumKort, fase,
   WACHTWOORD, gelijk, maakSessie, ingelogd, SESSIE_COOKIE, SESSIE_UREN, zelfdeSite, ip,
-  esc, tekst, leesBody, priveHeaders, CONTACT,
+  esc, tekst, leesBody, priveHeaders, CONTACT, VLUCHT_VELDEN, schoneVlucht, vluchtCompleet,
 };

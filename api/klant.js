@@ -2,10 +2,11 @@
   De persoonlijke klantpagina. Bereikbaar via /k/<geheime-link> (zie vercel.json).
     GET               → de pagina
     GET  &factuur=1   → de factuur als PDF
-    POST {heen,terug} → klant geeft zijn vluchtgegevens door
+    POST {heenNr,heenDatum,heenTijd,terugNr,terugDatum,terugTijd} → klant geeft zijn vluchten door
   Geen wachtwoord: de link zelf is de sleutel (192 bits, niet te raden).
 */
 const K = require("./_lib/kern");
+const F = require("./_lib/factuur");
 const { esc } = K;
 
 module.exports = async function handler(req, res) {
@@ -18,19 +19,25 @@ module.exports = async function handler(req, res) {
   if (req.method === "POST") {
     if (!K.zelfdeSite(req)) return res.status(403).json({ ok: false });
     const b = K.leesBody(req);
-    klant.vlucht = { heen: K.tekst(b.heen, 80), terug: K.tekst(b.terug, 80), door: "klant" };
+    const v = K.schoneVlucht(b, "klant");
+    if (!K.vluchtCompleet(v)) return res.status(400).json({ ok: false });
+    klant.vlucht = v;
     await K.bewaarKlant(klant);
     return res.status(200).json({ ok: true });
   }
   if (req.method !== "GET") return res.status(405).end();
 
   if (req.query.factuur) {
-    const pdf = await K.redis("GET", `klant:${klant.id}:factuur`);
-    if (!pdf) return fout(res, 404, "Er staat nog geen factuur klaar.");
+    // Eigen geüploade PDF gaat voor; anders maken we hem uit de gegevens.
+    const geupload = klant.factuur?.heeftPdf ? await K.redis("GET", `klant:${klant.id}:factuur`) : null;
+    let pdf;
+    if (geupload) pdf = Buffer.from(geupload, "base64");
+    else if (F.compleet(klant.factuur)) pdf = await F.maakFactuurPdf(klant);
+    else return fout(res, 404, "Er staat nog geen factuur klaar.");
     const naam = `Factuur-${(klant.factuur && klant.factuur.nummer) || "TacticalReset"}.pdf`.replace(/[^A-Za-z0-9._-]/g, "-");
     res.setHeader("Content-Type", "application/pdf");
     res.setHeader("Content-Disposition", `attachment; filename="${naam}"`);
-    return res.status(200).send(Buffer.from(pdf, "base64"));
+    return res.status(200).send(pdf);
   }
 
   res.setHeader("Content-Type", "text/html; charset=utf-8");
@@ -68,15 +75,18 @@ function fout(res, status, bericht) {
 <p><a class="kp-link" href="mailto:${esc(K.CONTACT.email)}">${esc(K.CONTACT.email)}</a></p></section></main>${voet}</body></html>`);
 }
 
-const euro = (b) => (b ? "€ " + esc(b) : "");
 
 function pagina(k, token) {
   const f = K.fase(k);
   const naam = esc(k.voornaam || "");
   const vlucht = k.vlucht || {};
+  const vluchtKlaar = K.vluchtCompleet(vlucht);
   const fac = k.factuur || {};
   const intake = k.intake || {};
   const factuurUrl = `/k/${token}?factuur=1`;
+  const heeftFactuur = !!(fac.heeftPdf || F.compleet(fac));
+  const totaal = F.compleet(fac) ? F.geld(F.bedragen(fac).totaal) : "";
+  const verval = F.vervaldatum(fac);
   const blokken = [];
 
   /* Kop */
@@ -105,9 +115,10 @@ function pagina(k, token) {
   if (f !== "nazorg") {
     const rijen = [];
     if (k.aankomst) rijen.push(["Aankomst", `${esc(K.datumLang(k.aankomst))}`]);
-    rijen.push(["Ophalen", `${k.ophaaltijd ? esc(k.ophaaltijd) + " uur, " : ""}${esc(k.ophaalplek || "Aankomsthal, luchthaven Alicante-Elche (ALC)")}<span class="kp-sub">Ik sta er als je landt.</span>`]);
+    rijen.push(["Ophalen", `${k.ophaaltijd ? esc(k.ophaaltijd) + " uur, " : vluchtKlaar ? `na je landing om ${esc(vlucht.heenTijd)} uur, ` : ""}${esc(k.ophaalplek || "Aankomsthal, luchthaven Alicante-Elche (ALC)")}<span class="kp-sub">Ik sta er als je landt.</span>`]);
     if (k.vertrek) rijen.push(["Vertrek", `${esc(K.datumLang(k.vertrek))}${k.terugtijd ? `<span class="kp-sub">Ik breng je om ${esc(k.terugtijd)} uur naar de luchthaven.</span>` : ""}`]);
-    if (vlucht.heen || vlucht.terug) rijen.push(["Je vlucht", `${vlucht.heen ? "Heen: " + esc(vlucht.heen) : ""}${vlucht.heen && vlucht.terug ? "<br>" : ""}${vlucht.terug ? "Terug: " + esc(vlucht.terug) : ""}`]);
+    if (vluchtKlaar) rijen.push(["Je vlucht", `${esc(vluchtRegel(vlucht.heenNr, vlucht.heenDatum, "landt", vlucht.heenTijd))}${vlucht.terugNr ? "<br>" + esc(vluchtRegel(vlucht.terugNr, vlucht.terugDatum, "vertrekt", vlucht.terugTijd)) : ""}
+      <details class="kp-wijzig"><summary>Wijzigen</summary>${vluchtForm(k, token, "Opslaan")}</details>`]);
     blokken.push(blok("Data", `<dl class="kp-data">${rijen.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join("")}</dl>`));
   }
 
@@ -115,18 +126,15 @@ function pagina(k, token) {
   if (f === "voorbereiding") {
     const taken = [];
     taken.push({
-      klaar: !!vlucht.heen,
+      klaar: vluchtKlaar,
       titel: "Vlucht doorgeven",
-      uitleg: vlucht.heen ? "Ontvangen. Dank je." : "Dan weet ik precies wanneer ik je ophaal.",
-      extra: vlucht.heen ? "" : `<form class="kp-vlucht" data-vlucht action="/k/${token}" method="post">
-        <label>Heenvlucht<input name="heen" maxlength="80" placeholder="Bijv. KL1683, landt 13:40" required></label>
-        <label>Terugvlucht<input name="terug" maxlength="80" placeholder="Bijv. KL1684, vertrekt 14:25"></label>
-        <button class="kp-knop" type="submit">Doorgeven</button><p class="kp-melding" data-melding role="status"></p></form>`,
+      uitleg: vluchtKlaar ? "Ontvangen. Dank je." : "Dan weet ik precies wanneer ik je ophaal.",
+      extra: vluchtKlaar ? "" : vluchtForm(k, token, "Doorgeven"),
     });
-    if (fac.heeftPdf || fac.nummer) taken.push({
+    if (heeftFactuur) taken.push({
       klaar: !!fac.betaald,
       titel: "Factuur betalen",
-      uitleg: fac.betaald ? "Betaald. Dank je." : `${fac.vervaldatum ? `Graag vóór ${esc(K.datumKort(fac.vervaldatum))}. ` : ""}<a href="#factuur">Naar de factuur</a>`,
+      uitleg: fac.betaald ? "Betaald. Dank je." : `${verval ? `Graag vóór ${esc(K.datumKort(verval))}. ` : ""}<a href="#factuur">Naar de factuur</a>`,
     });
     if (intake.link || intake.ingevuld) taken.push({
       klaar: !!intake.ingevuld,
@@ -146,11 +154,12 @@ function pagina(k, token) {
   }
 
   /* Factuur */
-  if (fac.heeftPdf || fac.nummer) {
+  if (heeftFactuur) {
+    const sub = [totaal, !fac.betaald && verval ? "betalen vóór " + esc(K.datumKort(verval)) : ""].filter(Boolean).join(" · ");
     blokken.push(blok("Factuur", `<div class="kp-factuur" id="factuur">
-      <div><strong>${fac.nummer ? "Factuur " + esc(fac.nummer) : "Factuur"}</strong><span class="kp-sub">${euro(fac.bedrag)}${fac.bedrag && !fac.betaald && fac.vervaldatum ? " · " : ""}${!fac.betaald && fac.vervaldatum ? "betalen vóór " + esc(K.datumKort(fac.vervaldatum)) : ""}</span></div>
+      <div><strong>${fac.nummer ? "Factuur " + esc(fac.nummer) : "Factuur"}</strong>${sub ? `<span class="kp-sub">${sub}</span>` : ""}</div>
       <span class="kp-status ${fac.betaald ? "is-betaald" : ""}">${fac.betaald ? "Betaald" : "Open"}</span>
-      ${fac.heeftPdf ? `<a class="kp-knop kp-knop--rand" href="${factuurUrl}">Download PDF</a>` : ""}</div>`, ));
+      <a class="kp-knop kp-knop--rand" href="${factuurUrl}">Download PDF</a></div>`));
   }
 
   /* Contact */
@@ -170,6 +179,27 @@ ${blokken.join("\n")}
 ${voet}
 <script src="/js/klant.js?v=1" defer></script>
 </body></html>`;
+}
+
+function vluchtRegel(nr, datum, werkwoord, tijd) {
+  return [nr, K.datumKort(datum), tijd ? `${werkwoord} ${tijd} uur` : ""].filter(Boolean).join(" · ");
+}
+
+function vluchtForm(k, token, knop) {
+  const v = k.vlucht || {};
+  const w = (veld, standaard = "") => esc(v[veld] || standaard);
+  return `<form class="kp-vlucht" data-vlucht action="/k/${token}" method="post">
+    <fieldset><legend>Heenvlucht naar Alicante</legend>
+      <label>Vluchtnummer<input name="heenNr" maxlength="12" placeholder="KL1683" value="${w("heenNr")}" required autocapitalize="characters"></label>
+      <label>Datum<input name="heenDatum" type="date" value="${w("heenDatum", k.aankomst)}" required></label>
+      <label>Landt om<input name="heenTijd" type="time" value="${w("heenTijd")}" required></label>
+    </fieldset>
+    <fieldset><legend>Terugvlucht</legend>
+      <label>Vluchtnummer<input name="terugNr" maxlength="12" placeholder="KL1684" value="${w("terugNr")}" autocapitalize="characters"></label>
+      <label>Datum<input name="terugDatum" type="date" value="${w("terugDatum", k.vertrek)}"></label>
+      <label>Vertrekt om<input name="terugTijd" type="time" value="${w("terugTijd")}"></label>
+    </fieldset>
+    <button class="kp-knop" type="submit">${knop}</button><p class="kp-melding" data-melding role="status"></p></form>`;
 }
 
 function blok(titel, inhoud) {

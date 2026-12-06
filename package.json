@@ -1,0 +1,9 @@
+{
+  "name": "tactical-reset",
+  "private": true,
+  "description": "Website The Tactical RESET. Statische site + Vercel-functies in /api.",
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "pdfkit": "^0.17.2"
+  }
+}

@@ -74,24 +74,44 @@
           <label class="kp-veld">Vertrek<input name="vertrek" type="date"></label>
           <label class="kp-veld">Terugbrengen (tijd)<input name="terugtijd" type="time"></label>
         </div>
+        <p class="kp-klein" style="margin:0">Vluchten vult de klant zelf in op zijn pagina. Hier zie je ze en kun je ze aanpassen.</p>
         <div class="bh-rij3">
-          <label class="kp-veld">Heenvlucht<input name="vlucht.heen" maxlength="80" placeholder="Vult de klant zelf in"></label>
-          <label class="kp-veld">Terugvlucht<input name="vlucht.terug" maxlength="80"></label>
+          <label class="kp-veld">Heenvlucht<input name="vlucht.heenNr" maxlength="12" placeholder="Vluchtnummer"></label>
+          <label class="kp-veld">Datum heen<input name="vlucht.heenDatum" type="date"></label>
+          <label class="kp-veld">Landt om<input name="vlucht.heenTijd" type="time"></label>
+          <label class="kp-veld">Terugvlucht<input name="vlucht.terugNr" maxlength="12" placeholder="Vluchtnummer"></label>
+          <label class="kp-veld">Datum terug<input name="vlucht.terugDatum" type="date"></label>
+          <label class="kp-veld">Vertrekt om<input name="vlucht.terugTijd" type="time"></label>
         </div>
         <p class="kp-klein">Na de vertrekdatum wordt de pagina vanzelf een nazorgpagina.</p>
       </fieldset>
 
       <fieldset><legend>Factuur</legend>
+        <p class="kp-klein" style="margin:0">De factuur wordt vanzelf als PDF gemaakt zodra nummer, datum en naam zijn ingevuld. De klant downloadt hem op zijn pagina.</p>
         <div class="bh-rij3">
           <label class="kp-veld">Factuurnummer<input name="factuur.nummer" maxlength="40"></label>
-          <label class="kp-veld">Bedrag<input name="factuur.bedrag" maxlength="20" placeholder="6.594,50"></label>
-          <label class="kp-veld">Betalen vóór<input name="factuur.vervaldatum" type="date"></label>
+          <label class="kp-veld">Factuurdatum<input name="factuur.datum" type="date"></label>
+          <label class="kp-veld">Vervaldatum (leeg = +14 dagen)<input name="factuur.vervaldatum" type="date"></label>
+          <label class="kp-veld">Prijs ex btw<input name="factuur.prijs" maxlength="20" placeholder="5.450,00"></label>
+          <label class="kp-veld">Btw<select name="factuur.btwPct"><option value="21">21%</option><option value="9">9%</option><option value="0">0% / verlegd</option></select></label>
+          <label class="kp-veld">Totaal incl. btw<input data-totaal readonly tabindex="-1"></label>
+        </div>
+        <div class="bh-rij3">
+          <label class="kp-veld">Bedrijfsnaam klant<input name="factuur.bedrijf" maxlength="120"></label>
+          <label class="kp-veld">T.a.v.<input name="factuur.tav" maxlength="120" placeholder="Voor- en achternaam"></label>
+          <label class="kp-veld">Straat en huisnummer<input name="factuur.straat" maxlength="120"></label>
+          <label class="kp-veld">Postcode en plaats<input name="factuur.postcode" maxlength="120"></label>
+          <label class="kp-veld">Land<input name="factuur.land" maxlength="60" placeholder="Nederland"></label>
+          <label class="kp-veld">KvK-nummer klant<input name="factuur.kvk" maxlength="20"></label>
+          <label class="kp-veld">Btw-nummer klant<input name="factuur.btwnr" maxlength="30"></label>
+          <label class="kp-veld">Referentie klant (optioneel)<input name="factuur.referentie" maxlength="60"></label>
         </div>
         <label class="bh-vink"><input type="checkbox" name="factuur.betaald"> Betaald</label>
         <div class="bh-pdf">
-          <span data-pdfnaam>Nog geen PDF</span>
-          <label class="kp-knop kp-knop--rand">PDF kiezen<input type="file" accept="application/pdf" data-pdf hidden></label>
-          <button class="bh-tekstknop" type="button" data-pdfweg hidden>Verwijderen</button>
+          <a class="kp-knop kp-knop--rand" data-factuurbekijk href="#" target="_blank" rel="noopener noreferrer">Bekijk factuur (PDF)</a>
+          <span data-pdfnaam></span>
+          <label class="bh-tekstknop">Eigen PDF uploaden in plaats daarvan<input type="file" accept="application/pdf" data-pdf hidden></label>
+          <button class="bh-tekstknop" type="button" data-pdfweg hidden>Eigen PDF verwijderen</button>
         </div>
       </fieldset>
 

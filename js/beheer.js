@@ -4,7 +4,7 @@
   var schermen = document.querySelectorAll("[data-scherm]");
   var form = $("[data-form]");
   var huidig = null;        // de klant die open staat
-  var standaardPak = "";
+  var standaardPak = "", volgendNummer = "";
 
   function toon(naam) {
     schermen.forEach(function (s) { s.hidden = s.dataset.scherm !== naam; });
@@ -46,12 +46,15 @@
   function laadLijst() {
     api({ actie: "lijst" }).then(function (d) {
       standaardPak = d.paklijst;
+      volgendNummer = d.volgendNummer;
       var ul = $("[data-lijst]");
       ul.innerHTML = d.klanten.length ? "" : '<li><span class="kp-sub">Nog geen klanten.</span></li>';
       d.klanten.forEach(function (k) {
         var li = document.createElement("li");
         li.innerHTML = '<div><strong>' + esc(k.voornaam + " " + (k.achternaam || "")) + '</strong><span class="bh-fase">' + FASE[k.fase] + '</span>' +
-          '<span class="kp-sub">' + (k.aankomst ? datum(k.aankomst) + " tot " + datum(k.vertrek) : "Nog geen data") + "</span></div>" +
+          '<span class="kp-sub">' + (k.aankomst ? datum(k.aankomst) + " tot " + datum(k.vertrek) : "Nog geen data") +
+          " · " + (k.vlucht && k.vlucht.heenNr ? "vlucht " + esc(k.vlucht.heenNr) + " landt " + esc(k.vlucht.heenTijd) : "vlucht nog niet doorgegeven") +
+          " · factuur " + (k.factuur && k.factuur.betaald ? "betaald" : "open") + "</span></div>" +
           '<div class="bh-knoppen"><button class="kp-knop kp-knop--rand" type="button">Kopieer link</button><button class="kp-knop" type="button">Open</button></div>';
         var knoppen = li.querySelectorAll("button");
         knoppen[0].addEventListener("click", function () { kopieer(linkVan(k), knoppen[0]); });
@@ -81,9 +84,13 @@
     Array.prototype.forEach.call(form.elements, function (el) {
       if (!el.name) return;
       var v = k ? waarde(k, el.name) : undefined;
-      if (el.type === "checkbox") el.checked = !!v; else el.value = v == null ? "" : v;
+      if (el.type === "checkbox") el.checked = !!v;
+      else if (el.tagName === "SELECT") { if (v != null && v !== "") el.value = v; }
+      else el.value = v == null ? "" : v;
     });
     if (!k || !k.paklijst) veld("paklijst").value = standaardPak;
+    if (!k) { veld("factuur.nummer").value = volgendNummer; veld("factuur.datum").value = new Date().toISOString().slice(0, 10); }
+    rekenTotaal();
     toonKlantDelen();
     toon("klant");
   }
@@ -95,6 +102,7 @@
     $("[data-gevaar]").hidden = !k;
     $("[data-pdf]").closest(".bh-pdf").hidden = !k;
     if (!k) return;
+    $("[data-factuurbekijk]").href = linkVan(k) + "?factuur=1";
     var link = linkVan(k);
     $("[data-link]").textContent = link;
     $("[data-open]").href = link;
@@ -103,9 +111,19 @@
       "\n\nDeze link is alleen voor jou. Deel hem niet.\n\nStephen";
     $("[data-mail]").href = "mailto:" + encodeURIComponent(k.email || "") + "?subject=" + encodeURIComponent(onderwerp) + "&body=" + encodeURIComponent(tekst);
     var f = k.factuur || {};
-    $("[data-pdfnaam]").textContent = f.heeftPdf ? "PDF: " + (f.bestand || "factuur.pdf") : "Nog geen PDF";
+    $("[data-pdfnaam]").textContent = f.heeftPdf ? "Eigen PDF actief: " + (f.bestand || "factuur.pdf") : "";
     $("[data-pdfweg]").hidden = !f.heeftPdf;
   }
+
+  /* Totaal incl. btw live tonen */
+  function getal(t) { t = String(t || "").replace(/[^\d,.-]/g, ""); if (t.indexOf(",") > -1) t = t.replace(/\./g, "").replace(",", "."); else if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, ""); return parseFloat(t) || 0; }
+  function rekenTotaal() {
+    var prijs = veld("factuur.prijs").value ? getal(veld("factuur.prijs").value) : 5450;
+    var tot = Math.round(prijs * (100 + Number(veld("factuur.btwPct").value))) / 100;
+    $("[data-totaal]").value = "€ " + tot.toLocaleString("nl-NL", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+  veld("factuur.prijs").addEventListener("input", rekenTotaal);
+  veld("factuur.btwPct").addEventListener("change", rekenTotaal);
 
   $("[data-kopieer]").addEventListener("click", function (e) { kopieer(linkVan(huidig), e.target); });
 
@@ -118,8 +136,6 @@
       delen.slice(0, -1).forEach(function (p, i) { doel = doel[p] = doel[p] || (/^\d+$/.test(delen[i + 1]) ? [] : {}); });
       doel[delen[delen.length - 1]] = el.type === "checkbox" ? el.checked : el.value;
     });
-    if (!k.vluchtOrigineel.heen) k.vluchtOrigineel.heen = "";
-    if (!k.vluchtOrigineel.terug) k.vluchtOrigineel.terug = "";
     melding("klant", "Opslaan...");
     api({ actie: "opslaan", klant: k }).then(function (d) {
       var nieuw = !huidig;
@@ -138,14 +154,14 @@
     lezer.onload = function () {
       melding("klant", "Factuur uploaden...");
       api({ actie: "factuur", id: huidig.id, bestandsnaam: bestand.name, pdf: String(lezer.result).split(",")[1] })
-        .then(function (d) { huidig = d.klant; toonKlantDelen(); melding("klant", "Factuur staat op de pagina."); })
+        .then(function (d) { huidig = d.klant; toonKlantDelen(); melding("klant", "Eigen PDF staat op de pagina, in plaats van de automatische factuur."); })
         .catch(function (err) { melding("klant", err.message); });
       e.target.value = "";
     };
     lezer.readAsDataURL(bestand);
   });
   $("[data-pdfweg]").addEventListener("click", function () {
-    api({ actie: "factuurWeg", id: huidig.id }).then(function (d) { huidig = d.klant; toonKlantDelen(); melding("klant", "Factuur verwijderd."); })
+    api({ actie: "factuurWeg", id: huidig.id }).then(function (d) { huidig = d.klant; toonKlantDelen(); melding("klant", "Eigen PDF verwijderd. De automatische factuur staat weer op de pagina."); })
       .catch(function (err) { melding("klant", err.message); });
   });
 
