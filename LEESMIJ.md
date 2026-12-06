@@ -70,7 +70,7 @@ Eenmalig instellen in Vercel:
    Vercel zet dan zelf `KV_REST_API_URL` en `KV_REST_API_TOKEN` klaar.
 2. **Settings → Environment Variables**:
    - `BEHEER_WACHTWOORD`: een lang wachtwoord (minimaal 12 tekens, liefst 20+). Bewaar het in je wachtwoordmanager.
-   - `CONTACT_TELEFOON`: je mobiele nummer, bijv. `+31 6 12345678` (verschijnt als noodnummer op de klantpagina).
+   - `CONTACT_TELEFOON` (optioneel): alleen nodig als het noodnummer moet afwijken van +31 6 22 41 30 14.
 3. Opnieuw deployen.
 
 Privacy: links zijn 192-bits willekeurige codes (niet te raden), de pagina's hebben noindex en no-store,

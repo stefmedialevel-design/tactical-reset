@@ -135,7 +135,7 @@ function priveHeaders(res) {
 const CONTACT = {
   naam: "Stephen Franzen",
   email: process.env.CONTACT_EMAIL || "stephen@tacticalreset.nl",
-  telefoon: process.env.CONTACT_TELEFOON || "",
+  telefoon: process.env.CONTACT_TELEFOON || "+31 6 22 41 30 14",
 };
 
 module.exports = {
