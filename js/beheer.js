@@ -54,7 +54,7 @@
         li.innerHTML = '<div><strong>' + esc(k.voornaam + " " + (k.achternaam || "")) + '</strong><span class="bh-fase">' + FASE[k.fase] + '</span>' +
           '<span class="kp-sub">' + (k.aankomst ? datum(k.aankomst) + " tot " + datum(k.vertrek) : "Nog geen data") +
           " · " + (k.vlucht && k.vlucht.heenNr ? "vlucht " + esc(k.vlucht.heenNr) + " landt " + esc(k.vlucht.heenTijd) : "vlucht nog niet doorgegeven") +
-          " · factuur " + (k.factuur && k.factuur.betaald ? "betaald" : "open") + "</span></div>" +
+          " · factuur " + (!k.factuur || !k.factuur.nummer ? "wacht op gegevens" : k.factuur.betaald ? esc(k.factuur.nummer) + " betaald" : esc(k.factuur.nummer) + " open") + "</span></div>" +
           '<div class="bh-knoppen"><button class="kp-knop kp-knop--rand" type="button">Kopieer link</button><button class="kp-knop" type="button">Open</button></div>';
         var knoppen = li.querySelectorAll("button");
         knoppen[0].addEventListener("click", function () { kopieer(linkVan(k), knoppen[0]); });
@@ -89,7 +89,7 @@
       else el.value = v == null ? "" : v;
     });
     if (!k || !k.paklijst) veld("paklijst").value = standaardPak;
-    if (!k) { veld("factuur.nummer").value = volgendNummer; veld("factuur.datum").value = new Date().toISOString().slice(0, 10); }
+    veld("factuur.nummer").placeholder = "Automatisch (" + volgendNummer + ")";
     rekenTotaal();
     toonKlantDelen();
     toon("klant");
@@ -103,6 +103,11 @@
     $("[data-pdf]").closest(".bh-pdf").hidden = !k;
     if (!k) return;
     $("[data-factuurbekijk]").href = linkVan(k) + "?factuur=1";
+    var fs = k.factuur || {};
+    $("[data-factuurbekijk]").hidden = !(fs.heeftPdf || (fs.nummer && fs.datum));
+    $("[data-factuurstatus]").textContent = fs.nummer && fs.datum
+      ? "Uitgegeven als " + fs.nummer + " op " + datum(fs.datum) + (fs.door === "klant" ? ", met gegevens van de klant" : "") + ". Pas je nu klantgegevens of het bedrag aan, dan verandert de PDF mee onder hetzelfde nummer. Is hij al betaald of geboekt, maak dan in je boekhouding een creditfactuur en vul hier een nieuw nummer in."
+      : (fs.door === "klant" ? "De klant heeft gegevens ingevuld." : "Wacht op factuurgegevens van de klant.");
     var link = linkVan(k);
     $("[data-link]").textContent = link;
     $("[data-open]").href = link;
@@ -129,7 +134,7 @@
 
   form.addEventListener("submit", function (e) {
     e.preventDefault();
-    var k = { id: huidig && huidig.id, vluchtOrigineel: (huidig && huidig.vlucht) || {} };
+    var k = { id: huidig && huidig.id, vluchtOrigineel: (huidig && huidig.vlucht) || {}, gegevensOrigineel: (huidig && huidig.factuur) || {} };
     Array.prototype.forEach.call(form.elements, function (el) {
       if (!el.name) return;
       var delen = el.name.split("."), doel = k;

@@ -14,6 +14,18 @@
     });
   }
 
+  // Factuur op bedrijf of op eigen naam: alleen de velden tonen die nodig zijn.
+  document.querySelectorAll("[data-factuurform]").forEach(function (form) {
+    function wissel() {
+      var soort = form.querySelector("input[name=soort]:checked").value;
+      form.querySelectorAll("[data-alleen]").forEach(function (el) { el.hidden = el.getAttribute("data-alleen") !== soort; });
+      form.bedrijf.required = soort === "bedrijf";
+      form.tav.required = soort === "particulier";
+    }
+    form.querySelectorAll("input[name=soort]").forEach(function (r) { r.addEventListener("change", wissel); });
+    wissel();
+  });
+
   document.querySelectorAll("[data-vlucht]").forEach(function (form) {
     form.addEventListener("submit", function (e) {
       e.preventDefault();

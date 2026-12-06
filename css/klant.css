@@ -89,3 +89,17 @@ input[type=checkbox] { width:1.2rem; height:1.2rem; accent-color:var(--gold); pa
 .kp-wijzig summary { cursor:pointer; color:var(--gold); font-size:.95rem; }
 .kp-wijzig[open] summary { margin-bottom:.8rem; }
 @media (max-width: 30rem) { .kp-vlucht fieldset { grid-template-columns:1fr 1fr; } .kp-vlucht fieldset label:first-of-type { grid-column:1 / -1; } }
+.kp-invullen { margin-top:.9rem; }
+.kp-invullen > summary { list-style:none; min-height:2.6rem; font-size:.9rem; }
+.kp-invullen > summary::-webkit-details-marker { display:none; }
+.kp-invullen[open] > summary { display:none; }
+.kp-gegevens .kp-velden { display:grid; grid-template-columns:1fr 1fr; gap:.7rem; }
+.kp-gegevens .kp-breed { grid-column:1 / -1; }
+.kp-gegevens small { font:400 .75rem/1 var(--ff-b); letter-spacing:0; text-transform:none; color:var(--muted); }
+.kp-keuze { display:flex; gap:.5rem; flex-wrap:wrap; }
+.kp-keuze label { cursor:pointer; }
+.kp-keuze input { position:absolute; opacity:0; width:1px; height:1px; }
+.kp-keuze span { display:inline-block; padding:.6rem 1rem; border:1px solid var(--line-s); font:700 .85rem/1 var(--ff-d); letter-spacing:.12em; text-transform:uppercase; color:var(--muted); }
+.kp-keuze input:checked + span { border-color:var(--gold); color:var(--ink); background:var(--gold); }
+.kp-keuze input:focus-visible + span { outline:2px solid var(--gold); outline-offset:2px; }
+@media (max-width: 30rem) { .kp-gegevens .kp-velden { grid-template-columns:1fr; } }
