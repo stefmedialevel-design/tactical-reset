@@ -88,6 +88,7 @@ function sendConfirmation(form) {
     const compass = wrap.querySelector("[data-compass]");
     const cards = [...wrap.querySelectorAll("[data-value]")];
     let turns = 0;
+    const single = window.matchMedia("(max-width: 1023px)");
     const activate = (index) => {
       const current = ((turns % 4) + 4) % 4;
       let delta = index - current;
@@ -102,9 +103,21 @@ function sendConfirmation(form) {
     cards.forEach((card) => card.addEventListener("mouseenter", () => activate(Number(card.dataset.value))));
     if (hasIO) {
       const watcher = new IntersectionObserver((entries) => entries.forEach((entry) => {
-        if (entry.isIntersecting) activate(Number(entry.target.dataset.value));
+        if (entry.isIntersecting && !single.matches) activate(Number(entry.target.dataset.value));
       }), { rootMargin: "-40% 0px -45% 0px" });
       cards.forEach((c) => watcher.observe(c));
+    }
+
+    /* Op mobiel staat het kompas boven de kaarten en scrolt het uit beeld voordat je de kaarten leest.
+       Daarom draait de naald daar zelf langs de vier elementen zolang het kompas in beeld is.
+       Tik op een kaart om de naald er direct naartoe te laten wijzen. */
+    let index = 0, timer = null;
+    const go = (i) => { index = i; activate(i); };
+    const start = () => { if (!timer && !reduceMotion && single.matches) timer = setInterval(() => go((index + 1) % 4), 2200); };
+    const stop = () => { clearInterval(timer); timer = null; };
+    cards.forEach((card) => card.addEventListener("click", () => { stop(); go(Number(card.dataset.value)); }));
+    if (hasIO) {
+      new IntersectionObserver(([entry]) => (entry.isIntersecting ? start() : stop()), { threshold: 0.5 }).observe(compass);
     }
   }
 
