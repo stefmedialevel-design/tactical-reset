@@ -9,14 +9,14 @@ const MAP = path.join(__dirname, "factuur");
 const VAST = {
   bedrijf: "JobDefense BV",
   handelsnaam: "h.o.d.n. The Tactical RESET",
-  straat: process.env.FACTUUR_STRAAT || "[Straat en huisnummer]",
-  postcode: process.env.FACTUUR_POSTCODE || "[Postcode]",
+  straat: process.env.FACTUUR_STRAAT || "Nimrodstraat 13",
+  postcode: process.env.FACTUUR_POSTCODE || "5042 WX",
   plaats: "Tilburg",
   kvk: "92637388",
   btw: "NL866124147B01",
   email: "stephen@tacticalreset.nl",
   web: "tacticalreset.nl",
-  iban: process.env.FACTUUR_IBAN || "[NL00 BANK 0000 0000 00]",
+  iban: process.env.FACTUUR_IBAN || "NL15 ABNA 0130 3834 22",
   termijn: 14,
 };
 const PRIJS_STANDAARD = 5450;
