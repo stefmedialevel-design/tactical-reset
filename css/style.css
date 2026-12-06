@@ -117,7 +117,7 @@ html[data-nav-open] .nav-toggle__bars::after { width: 1.625rem; transform: trans
 
 /* ---------- Hero ---------- */
 .hero { position: relative; isolation: isolate; min-height: max(40rem, 100svh); display: flex; flex-direction: column; justify-content: center; padding: calc(var(--header-h) + 3rem) 0 4rem; overflow: hidden; }
-.hero__bg { position: absolute; inset: 0; z-index: -2; background: url("../img/hero-strand.webp") 60% 45% / cover no-repeat, radial-gradient(ellipse at 78% 40%, #3a3020 0%, #17140f 45%, var(--c-ink) 75%); transform: scale(1.06); animation: heroZoom 14s var(--ease-out) forwards; }
+.hero__bg { position: absolute; inset: 0; z-index: -2; background: url("../img/hero-loper.webp") 62% center / cover no-repeat, radial-gradient(ellipse at 78% 40%, #3a3020 0%, #17140f 45%, var(--c-ink) 75%); transform: scale(1.06); animation: heroZoom 14s var(--ease-out) forwards; }
 .hero::after { content: ""; position: absolute; inset: 0; z-index: -1;
   background: linear-gradient(90deg, rgb(12 11 9 / .92) 0%, rgb(12 11 9 / .7) 38%, rgb(12 11 9 / .25) 70%, rgb(12 11 9 / .1) 100%),
               linear-gradient(0deg, var(--c-ink) 0%, rgb(12 11 9 / 0) 30%); }
@@ -453,22 +453,13 @@ html[data-nav-open] .nav-toggle__bars::after { width: 1.625rem; transform: trans
    Foto als heldere band bovenaan (loper zichtbaar), tekst eronder op donker. */
 @media (max-width: 767px) {
   .hero { min-height: 0; justify-content: flex-start; padding: calc(var(--header-h) + 34svh) 0 3.5rem; }
-  .hero__bg { inset: 0 0 auto 0; height: 60svh; background-position: 54% 40%; animation: none; transform: none; }
+  .hero__bg { inset: 0 0 auto 0; height: 60svh; background-position: 71% 62%; animation: none; transform: none; }
   .hero::after { background:
       linear-gradient(180deg, rgb(12 11 9 / .7) 0%, rgb(12 11 9 / 0) 22%),
       linear-gradient(180deg, rgb(12 11 9 / 0) 0, rgb(12 11 9 / .15) 28svh, rgb(12 11 9 / .85) 46svh, var(--c-ink) 60svh); }
   .hero__scroll { display: none; }
 }
 
-/* ---------- Ronde 2b: hero met strandfoto Costa Blanca ---------- */
+/* ---------- Ronde 2b: grotere ondertitel in de hero ---------- */
 .hero .eyebrow { font-size: clamp(1.2rem, 1.12rem + .3vw, 1.4rem); letter-spacing: .2em; }
-@media (min-width: 1024px) {
-  .hero::after { background:
-      linear-gradient(90deg, rgb(12 11 9 / .9) 0%, rgb(12 11 9 / .68) 40%, rgb(12 11 9 / .2) 72%, rgb(12 11 9 / .05) 100%),
-      linear-gradient(0deg, var(--c-ink) 0%, rgb(12 11 9 / 0) 30%),
-      linear-gradient(180deg, rgb(12 11 9 / .5) 0%, rgb(12 11 9 / 0) 20%); }
-}
-@media (max-width: 767px) {
-  .hero__bg { background: url("../img/hero-strand-staand.webp") 50% 45% / cover no-repeat; }
-  .hero .eyebrow { font-size: 1.05rem; letter-spacing: .16em; }
-}
+@media (max-width: 767px) { .hero .eyebrow { font-size: 1.05rem; letter-spacing: .16em; } }
