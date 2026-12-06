@@ -8,9 +8,9 @@
   --c-ink-2: #15130f;
   --c-ink-3: #1f1c17;
   --c-deep: #1a1712;         /* warm donker voor de aanmeldsectie */
-  --c-gold: #c5a253;
-  --c-gold-light: #dcc58a;
-  --c-gold-dark: #8f7232;
+  --c-gold: #c8b68f;
+  --c-gold-light: #ddd0b2;
+  --c-gold-dark: #6f6040;
   --c-bone: #ece7dc;
   --c-paper: #f5f2ea;        /* crème uit de huidige site */
   --c-stone: #e6dfd0;
@@ -39,8 +39,8 @@
 }
 
 /* Thema's per sectie */
-.theme-dark  { --bg: var(--c-ink);   --surface: var(--c-ink-2); --fg: var(--c-bone); --heading: var(--c-white); --muted: var(--c-muted-dark); --accent: var(--c-gold); --line: rgb(197 162 83 / .16); --line-strong: rgb(197 162 83 / .34); --btn-bg: var(--c-gold); --btn-fg: var(--c-ink); --btn-hover: var(--c-gold-light); }
-.theme-deep  { --bg: var(--c-deep);  --surface: rgb(0 0 0 / .28); --fg: var(--c-bone); --heading: var(--c-white); --muted: #b3ab98; --accent: var(--c-gold); --line: rgb(197 162 83 / .2); --line-strong: rgb(197 162 83 / .4); --btn-bg: var(--c-gold); --btn-fg: var(--c-ink); --btn-hover: var(--c-gold-light); }
+.theme-dark  { --bg: var(--c-ink);   --surface: var(--c-ink-2); --fg: var(--c-bone); --heading: var(--c-white); --muted: var(--c-muted-dark); --accent: var(--c-gold); --line: rgb(200 182 143 / .16); --line-strong: rgb(200 182 143 / .34); --btn-bg: var(--c-gold); --btn-fg: var(--c-ink); --btn-hover: var(--c-gold-light); }
+.theme-deep  { --bg: var(--c-deep);  --surface: rgb(0 0 0 / .28); --fg: var(--c-bone); --heading: var(--c-white); --muted: #b3ab98; --accent: var(--c-gold); --line: rgb(200 182 143 / .2); --line-strong: rgb(200 182 143 / .4); --btn-bg: var(--c-gold); --btn-fg: var(--c-ink); --btn-hover: var(--c-gold-light); }
 .theme-paper { --bg: var(--c-paper); --surface: #fbf9f4; --fg: var(--c-text); --heading: var(--c-ink); --muted: var(--c-text-muted); --accent: var(--c-gold-dark); --line: rgb(12 11 9 / .12); --line-strong: rgb(12 11 9 / .26); --btn-bg: var(--c-ink); --btn-fg: var(--c-paper); --btn-hover: var(--c-gold-dark); }
 .theme-stone { --bg: var(--c-stone); --surface: #efe9dd; --fg: var(--c-text); --heading: var(--c-ink); --muted: var(--c-text-muted); --accent: var(--c-gold-dark); --line: rgb(12 11 9 / .13); --line-strong: rgb(12 11 9 / .28); --btn-bg: var(--c-ink); --btn-fg: var(--c-paper); --btn-hover: var(--c-gold-dark); }
 [class*="theme-"] { background: var(--bg); color: var(--fg); }
@@ -91,7 +91,7 @@ strong { color: var(--heading); font-weight: 600; }
 
 /* ---------- Header ---------- */
 .site-header { position: fixed; inset: 0 0 auto; z-index: 100; height: var(--header-h); color: var(--c-bone); }
-.site-header::before { content: ""; position: absolute; inset: 0; z-index: -1; background: rgb(12 11 9 / .9); backdrop-filter: saturate(140%) blur(12px); -webkit-backdrop-filter: saturate(140%) blur(12px); border-bottom: 1px solid rgb(197 162 83 / .14); opacity: 0; transition: opacity .35s var(--ease); }
+.site-header::before { content: ""; position: absolute; inset: 0; z-index: -1; background: rgb(12 11 9 / .9); backdrop-filter: saturate(140%) blur(12px); -webkit-backdrop-filter: saturate(140%) blur(12px); border-bottom: 1px solid rgb(200 182 143 / .14); opacity: 0; transition: opacity .35s var(--ease); }
 .site-header.is-solid::before, html[data-nav-open] .site-header::before { opacity: 1; }
 .site-header__inner { height: 100%; display: flex; align-items: center; justify-content: space-between; gap: 2rem; }
 .brand { display: inline-flex; align-items: center; gap: .75rem; color: var(--c-white); text-decoration: none; position: relative; z-index: 2; }
@@ -275,13 +275,13 @@ html[data-nav-open] .nav-toggle__bars::after { width: 1.625rem; transform: trans
 .q__hint { display: block; margin-bottom: .9rem; font-size: .88rem; color: var(--muted); }
 .q textarea, .q input[type=text], .q input[type=email], .q input[type=tel] { width: 100%; font: inherit; font-size: 1rem; color: var(--c-white); background: var(--c-ink); border: 1px solid #34302a; border-radius: var(--radius); padding: .95rem 1rem; transition: border-color .2s, box-shadow .2s; }
 .q textarea { min-height: 8.5rem; resize: vertical; line-height: 1.6; }
-.q textarea:focus, .q input:focus { outline: none; border-color: var(--c-gold); box-shadow: 0 0 0 3px rgb(197 162 83 / .18); }
+.q textarea:focus, .q input:focus { outline: none; border-color: var(--c-gold); box-shadow: 0 0 0 3px rgb(200 182 143 / .18); }
 .q .invalid { border-color: #b4544a; }
 .counter { display: block; margin-top: .35rem; text-align: right; font-size: .78rem; color: #7d776b; }
 .opt { display: flex; gap: .9rem; align-items: flex-start; margin-bottom: .55rem; padding: .9rem 1rem; border: 1px solid #2f2b25; border-radius: var(--radius); cursor: pointer; font-size: .98rem; transition: border-color .2s, background-color .2s; }
 .opt:hover { border-color: #57503f; }
 .opt input { flex: none; width: 1.1rem; height: 1.1rem; margin-top: .25rem; accent-color: var(--c-gold); }
-.opt:has(input:checked) { border-color: var(--c-gold); background: rgb(197 162 83 / .08); color: var(--c-white); }
+.opt:has(input:checked) { border-color: var(--c-gold); background: rgb(200 182 143 / .08); color: var(--c-white); }
 .other { display: none; margin-top: .4rem; }
 .other.show { display: block; }
 .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 1.2rem; }
@@ -448,3 +448,14 @@ html[data-nav-open] .nav-toggle__bars::after { width: 1.625rem; transform: trans
 .trio b { font: 800 1.35rem/1 var(--ff-display); text-transform: uppercase; color: var(--accent); margin-right: .35rem; letter-spacing: .03em; }
 .elements__label { display: block; margin-bottom: 1rem; font: 700 1.05rem/1 var(--ff-display); letter-spacing: .24em; text-transform: uppercase; color: var(--accent); }
 @media (max-width: 1023px) { .program__intro { grid-template-columns: minmax(0, 1fr); } }
+
+/* ---------- Ronde 2: hero op mobiel ----------
+   Foto als heldere band bovenaan (loper zichtbaar), tekst eronder op donker. */
+@media (max-width: 767px) {
+  .hero { min-height: 0; justify-content: flex-start; padding: calc(var(--header-h) + 34svh) 0 3.5rem; }
+  .hero__bg { inset: 0 0 auto 0; height: 60svh; background-position: 71% 62%; animation: none; transform: none; }
+  .hero::after { background:
+      linear-gradient(180deg, rgb(12 11 9 / .7) 0%, rgb(12 11 9 / 0) 22%),
+      linear-gradient(180deg, rgb(12 11 9 / 0) 0, rgb(12 11 9 / .15) 28svh, rgb(12 11 9 / .85) 46svh, var(--c-ink) 60svh); }
+  .hero__scroll { display: none; }
+}
