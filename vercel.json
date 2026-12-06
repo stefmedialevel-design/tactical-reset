@@ -46,7 +46,7 @@
       ]
     },
     {
-      "source": "/(k/.*|beheer|beheer.html|api/klant|api/beheer)",
+      "source": "/(k/.*|beheer|beheer.html|api/klant|api/beheer|api/backup)",
       "headers": [
         {
           "key": "Referrer-Policy",
