@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <title>Beheer | The Tactical RESET</title>
+  <link rel="icon" href="img/favicon.png" type="image/png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/klant.css?v=1">
+  <link rel="stylesheet" href="css/beheer.css?v=1">
+</head>
+<body>
+<header class="kp-top"><div class="kp-wrap kp-wrap--breed">
+  <span class="kp-brand"><img src="img/beeldmerk.png" alt="" width="32" height="32">Tactical <span>Reset</span></span>
+  <button class="bh-tekstknop" type="button" data-uitloggen hidden>Uitloggen</button>
+</div></header>
+
+<main class="kp-wrap kp-wrap--breed kp-main">
+
+  <!-- Inloggen -->
+  <section data-scherm="inloggen" hidden>
+    <p class="kp-eyebrow">Beheer</p>
+    <h1>Inloggen</h1>
+    <form class="bh-login" data-login>
+      <label class="kp-veld">Wachtwoord<input type="password" name="wachtwoord" autocomplete="current-password" required autofocus></label>
+      <button class="kp-knop" type="submit">Inloggen</button>
+      <p class="kp-melding" data-melding role="status"></p>
+    </form>
+  </section>
+
+  <!-- Overzicht -->
+  <section data-scherm="lijst" hidden>
+    <div class="bh-kop">
+      <div><p class="kp-eyebrow">Beheer</p><h1>Klanten</h1></div>
+      <button class="kp-knop" type="button" data-nieuw>Nieuwe klant</button>
+    </div>
+    <p class="kp-melding" data-melding role="status"></p>
+    <ul class="bh-lijst" data-lijst></ul>
+    <p class="kp-klein">Verwijder een klant als de nazorg klaar is. Dan zijn alle gegevens en de link direct weg.</p>
+  </section>
+
+  <!-- Klant bewerken -->
+  <section data-scherm="klant" hidden>
+    <button class="bh-tekstknop" type="button" data-terug>&larr; Alle klanten</button>
+    <h1 data-titel>Nieuwe klant</h1>
+
+    <div class="bh-link" data-linkblok hidden>
+      <code data-link></code>
+      <div class="bh-knoppen">
+        <button class="kp-knop" type="button" data-kopieer>Kopieer link</button>
+        <a class="kp-knop kp-knop--rand" data-mail href="#">Mail link</a>
+        <a class="kp-knop kp-knop--rand" data-open href="#" target="_blank" rel="noopener noreferrer">Bekijk pagina</a>
+      </div>
+    </div>
+
+    <form data-form class="bh-form">
+      <fieldset><legend>Klant</legend>
+        <div class="bh-rij3">
+          <label class="kp-veld">Voornaam *<input name="voornaam" required maxlength="60"></label>
+          <label class="kp-veld">Achternaam<input name="achternaam" maxlength="80"></label>
+          <label class="kp-veld">E-mail (voor het mailen van de link)<input name="email" type="email" maxlength="254"></label>
+        </div>
+      </fieldset>
+
+      <fieldset><legend>Data</legend>
+        <div class="bh-rij3">
+          <label class="kp-veld">Aankomst<input name="aankomst" type="date"></label>
+          <label class="kp-veld">Ophaaltijd<input name="ophaaltijd" type="time"></label>
+          <label class="kp-veld">Ophaalplek<input name="ophaalplek" maxlength="160" placeholder="Aankomsthal, luchthaven Alicante-Elche (ALC)"></label>
+          <label class="kp-veld">Vertrek<input name="vertrek" type="date"></label>
+          <label class="kp-veld">Terugbrengen (tijd)<input name="terugtijd" type="time"></label>
+        </div>
+        <div class="bh-rij3">
+          <label class="kp-veld">Heenvlucht<input name="vlucht.heen" maxlength="80" placeholder="Vult de klant zelf in"></label>
+          <label class="kp-veld">Terugvlucht<input name="vlucht.terug" maxlength="80"></label>
+        </div>
+        <p class="kp-klein">Na de vertrekdatum wordt de pagina vanzelf een nazorgpagina.</p>
+      </fieldset>
+
+      <fieldset><legend>Factuur</legend>
+        <div class="bh-rij3">
+          <label class="kp-veld">Factuurnummer<input name="factuur.nummer" maxlength="40"></label>
+          <label class="kp-veld">Bedrag<input name="factuur.bedrag" maxlength="20" placeholder="6.594,50"></label>
+          <label class="kp-veld">Betalen vóór<input name="factuur.vervaldatum" type="date"></label>
+        </div>
+        <label class="bh-vink"><input type="checkbox" name="factuur.betaald"> Betaald</label>
+        <div class="bh-pdf">
+          <span data-pdfnaam>Nog geen PDF</span>
+          <label class="kp-knop kp-knop--rand">PDF kiezen<input type="file" accept="application/pdf" data-pdf hidden></label>
+          <button class="bh-tekstknop" type="button" data-pdfweg hidden>Verwijderen</button>
+        </div>
+      </fieldset>
+
+      <fieldset><legend>Intakevragenlijst</legend>
+        <label class="kp-veld">Link naar de vragenlijst<input name="intake.link" type="url" placeholder="https://..."></label>
+        <label class="bh-vink"><input type="checkbox" name="intake.ingevuld"> Ingevuld</label>
+      </fieldset>
+
+      <fieldset><legend>Paklijst</legend>
+        <label class="kp-veld">Eén item per regel<textarea name="paklijst" rows="10"></textarea></label>
+      </fieldset>
+
+      <fieldset><legend>Nazorg: 3 sessies</legend>
+        <div class="bh-sessie"><label class="kp-veld">Sessie 1<input name="sessies.0.datum" type="date"></label><label class="kp-veld">Tijd<input name="sessies.0.tijd" type="time"></label><label class="kp-veld">Waar<input name="sessies.0.waar" maxlength="120" placeholder="Bijv. online of Tilburg"></label></div>
+        <div class="bh-sessie"><label class="kp-veld">Sessie 2<input name="sessies.1.datum" type="date"></label><label class="kp-veld">Tijd<input name="sessies.1.tijd" type="time"></label><label class="kp-veld">Waar<input name="sessies.1.waar" maxlength="120"></label></div>
+        <div class="bh-sessie"><label class="kp-veld">Sessie 3<input name="sessies.2.datum" type="date"></label><label class="kp-veld">Tijd<input name="sessies.2.tijd" type="time"></label><label class="kp-veld">Waar<input name="sessies.2.waar" maxlength="120"></label></div>
+      </fieldset>
+
+      <div class="bh-opslaan">
+        <button class="kp-knop" type="submit">Opslaan</button>
+        <p class="kp-melding" data-melding role="status"></p>
+      </div>
+    </form>
+
+    <div class="bh-gevaar" data-gevaar hidden>
+      <button class="bh-tekstknop" type="button" data-nieuwelink>Nieuwe link maken (oude link werkt dan niet meer)</button>
+      <button class="bh-tekstknop bh-rood" type="button" data-verwijder>Klant en alle gegevens verwijderen</button>
+    </div>
+  </section>
+</main>
+<script src="js/beheer.js?v=1" defer></script>
+</body>
+</html>

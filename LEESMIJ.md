@@ -56,6 +56,29 @@ Na een aanmelding krijgt de klant automatisch een bevestigingsmail. Dat regelt `
 Werkt pas als in Vercel → Settings → Environment Variables de variabele `RESEND_API_KEY` staat
 en het domein tacticalreset.nl in Resend is geverifieerd. De tekst van de mail pas je aan in `api/bevestiging.js`.
 
+## Klantpagina na de intake (/k/... en /beheer)
+Elke klant krijgt één rustige, persoonlijke pagina via een geheime link (`/k/<code>`), zonder wachtwoord.
+Daarop: data en ophalen in Alicante, maximaal 3 to-do's, paklijst, factuur met betaalstatus en contact met noodnummer.
+Na de vertrekdatum wordt de pagina vanzelf een nazorgpagina met de 3 sessies.
+Jij vult alles in via `/beheer`.
+
+Bestanden: `api/klant.js` (de klantpagina), `api/beheer.js` + `beheer.html` + `js/beheer.js` (beheer),
+`api/_lib/kern.js` (gedeeld), `css/klant.css`, `css/beheer.css`, `js/klant.js`.
+
+Eenmalig instellen in Vercel:
+1. Maak een gratis account op https://console.upstash.com (geen creditcard nodig) en maak een **Redis**-database,
+   type Regional, regio **Frankfurt (eu-central-1)**, plan **Free**. Kopieer onder **REST API** de URL en de token.
+2. **Vercel → Settings → Environment Variables**:
+   - `UPSTASH_REDIS_REST_URL`: de URL uit Upstash.
+   - `UPSTASH_REDIS_REST_TOKEN`: de token uit Upstash.
+   - `BEHEER_WACHTWOORD`: een lang wachtwoord (minimaal 12 tekens, liefst 20+). Bewaar het in je wachtwoordmanager.
+   - `CONTACT_TELEFOON` (optioneel): alleen nodig als het noodnummer moet afwijken van +31 6 22 41 30 14.
+3. Opnieuw deployen.
+
+Privacy: links zijn 192-bits willekeurige codes (niet te raden), de pagina's hebben noindex en no-store,
+en de opslag staat in de EU. Verwijder een klant in /beheer zodra de nazorg klaar is; de factuur bewaar je
+voor je administratie in je eigen boekhouding. Lekt een link uit, maak dan in /beheer een nieuwe link.
+
 ## Advertentie-pixels (Meta en LinkedIn) en cookiebanner
 De Meta Pixel en de LinkedIn Insight Tag staan in `js/consent.js`. Ze laden pas nadat een bezoeker op **Accepteren** klikt.
 1. Vul bovenaan `js/consent.js` je nummers in: `META_PIXEL_ID` (Meta Events Manager) en `LINKEDIN_PARTNER_ID` (LinkedIn Campaign Manager → Insight Tag).

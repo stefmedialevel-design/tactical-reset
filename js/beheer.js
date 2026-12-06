@@ -1,0 +1,161 @@
+/* Beheer van de klantpagina's. Praat alleen met /api/beheer. */
+(function () {
+  var $ = function (s, el) { return (el || document).querySelector(s); };
+  var schermen = document.querySelectorAll("[data-scherm]");
+  var form = $("[data-form]");
+  var huidig = null;        // de klant die open staat
+  var standaardPak = "";
+
+  function toon(naam) {
+    schermen.forEach(function (s) { s.hidden = s.dataset.scherm !== naam; });
+    $("[data-uitloggen]").hidden = naam === "inloggen";
+    window.scrollTo(0, 0);
+  }
+  function melding(scherm, tekst) { $('[data-scherm="' + scherm + '"] [data-melding]').textContent = tekst || ""; }
+
+  function api(body) {
+    return fetch("/api/beheer", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), credentials: "same-origin" })
+      .then(function (r) {
+        return r.json().catch(function () { return {}; }).then(function (d) {
+          if (r.status === 401 && body.actie !== "inloggen") { toon("inloggen"); throw new Error("Log opnieuw in."); }
+          if (!r.ok) throw new Error(d.fout || "Er ging iets mis.");
+          return d;
+        });
+      });
+  }
+  var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
+  var datum = function (d) { return d ? new Date(d + "T12:00:00").toLocaleDateString("nl-NL", { day: "numeric", month: "short", year: "numeric" }) : "?"; };
+  var linkVan = function (k) { return location.origin + "/k/" + k.token; };
+  var FASE = { voorbereiding: "Voorbereiding", reset: "Nu bezig", nazorg: "Nazorg" };
+
+  /* ---------- Start ---------- */
+  fetch("/api/beheer", { credentials: "same-origin" }).then(function (r) { return r.json(); }).then(function (d) {
+    if (!d.ingesteld) { toon("inloggen"); melding("inloggen", "Stel eerst BEHEER_WACHTWOORD in bij Vercel (minimaal 12 tekens)."); return; }
+    d.ingelogd ? laadLijst() : toon("inloggen");
+  }).catch(function () { toon("inloggen"); melding("inloggen", "Beheer is niet bereikbaar."); });
+
+  $("[data-login]").addEventListener("submit", function (e) {
+    e.preventDefault();
+    melding("inloggen", "");
+    api({ actie: "inloggen", wachtwoord: e.target.wachtwoord.value }).then(function () { e.target.reset(); laadLijst(); })
+      .catch(function (err) { melding("inloggen", err.message); });
+  });
+  $("[data-uitloggen]").addEventListener("click", function () { api({ actie: "uitloggen" }).then(function () { toon("inloggen"); }); });
+
+  /* ---------- Overzicht ---------- */
+  function laadLijst() {
+    api({ actie: "lijst" }).then(function (d) {
+      standaardPak = d.paklijst;
+      var ul = $("[data-lijst]");
+      ul.innerHTML = d.klanten.length ? "" : '<li><span class="kp-sub">Nog geen klanten.</span></li>';
+      d.klanten.forEach(function (k) {
+        var li = document.createElement("li");
+        li.innerHTML = '<div><strong>' + esc(k.voornaam + " " + (k.achternaam || "")) + '</strong><span class="bh-fase">' + FASE[k.fase] + '</span>' +
+          '<span class="kp-sub">' + (k.aankomst ? datum(k.aankomst) + " tot " + datum(k.vertrek) : "Nog geen data") + "</span></div>" +
+          '<div class="bh-knoppen"><button class="kp-knop kp-knop--rand" type="button">Kopieer link</button><button class="kp-knop" type="button">Open</button></div>';
+        var knoppen = li.querySelectorAll("button");
+        knoppen[0].addEventListener("click", function () { kopieer(linkVan(k), knoppen[0]); });
+        knoppen[1].addEventListener("click", function () { open(k); });
+        ul.appendChild(li);
+      });
+      toon("lijst");
+    }).catch(function (err) { melding("lijst", err.message); });
+  }
+  $("[data-nieuw]").addEventListener("click", function () { open(null); });
+  $("[data-terug]").addEventListener("click", laadLijst);
+
+  function kopieer(tekst, knop) {
+    navigator.clipboard.writeText(tekst).then(function () {
+      var oud = knop.textContent; knop.textContent = "Gekopieerd"; setTimeout(function () { knop.textContent = oud; }, 1600);
+    });
+  }
+
+  /* ---------- Klant ---------- */
+  function veld(naam) { return form.elements[naam]; }
+  function waarde(k, pad) { return pad.split(".").reduce(function (o, p) { return o == null ? undefined : o[p]; }, k); }
+
+  function open(k) {
+    huidig = k;
+    form.reset();
+    melding("klant", "");
+    Array.prototype.forEach.call(form.elements, function (el) {
+      if (!el.name) return;
+      var v = k ? waarde(k, el.name) : undefined;
+      if (el.type === "checkbox") el.checked = !!v; else el.value = v == null ? "" : v;
+    });
+    if (!k || !k.paklijst) veld("paklijst").value = standaardPak;
+    toonKlantDelen();
+    toon("klant");
+  }
+
+  function toonKlantDelen() {
+    var k = huidig;
+    $("[data-titel]").textContent = k ? (k.voornaam + " " + (k.achternaam || "")).trim() : "Nieuwe klant";
+    $("[data-linkblok]").hidden = !k;
+    $("[data-gevaar]").hidden = !k;
+    $("[data-pdf]").closest(".bh-pdf").hidden = !k;
+    if (!k) return;
+    var link = linkVan(k);
+    $("[data-link]").textContent = link;
+    $("[data-open]").href = link;
+    var onderwerp = "Je persoonlijke pagina voor The Tactical RESET";
+    var tekst = "Hoi " + k.voornaam + ",\n\nVanaf nu staat alles voor je RESET op één plek: je data, wat je nog moet regelen, je paklijst en je factuur.\n\n" + link +
+      "\n\nDeze link is alleen voor jou. Deel hem niet.\n\nStephen";
+    $("[data-mail]").href = "mailto:" + encodeURIComponent(k.email || "") + "?subject=" + encodeURIComponent(onderwerp) + "&body=" + encodeURIComponent(tekst);
+    var f = k.factuur || {};
+    $("[data-pdfnaam]").textContent = f.heeftPdf ? "PDF: " + (f.bestand || "factuur.pdf") : "Nog geen PDF";
+    $("[data-pdfweg]").hidden = !f.heeftPdf;
+  }
+
+  $("[data-kopieer]").addEventListener("click", function (e) { kopieer(linkVan(huidig), e.target); });
+
+  form.addEventListener("submit", function (e) {
+    e.preventDefault();
+    var k = { id: huidig && huidig.id, vluchtOrigineel: (huidig && huidig.vlucht) || {} };
+    Array.prototype.forEach.call(form.elements, function (el) {
+      if (!el.name) return;
+      var delen = el.name.split("."), doel = k;
+      delen.slice(0, -1).forEach(function (p, i) { doel = doel[p] = doel[p] || (/^\d+$/.test(delen[i + 1]) ? [] : {}); });
+      doel[delen[delen.length - 1]] = el.type === "checkbox" ? el.checked : el.value;
+    });
+    if (!k.vluchtOrigineel.heen) k.vluchtOrigineel.heen = "";
+    if (!k.vluchtOrigineel.terug) k.vluchtOrigineel.terug = "";
+    melding("klant", "Opslaan...");
+    api({ actie: "opslaan", klant: k }).then(function (d) {
+      var nieuw = !huidig;
+      huidig = d.klant;
+      toonKlantDelen();
+      melding("klant", nieuw ? "Opgeslagen. De persoonlijke link staat bovenaan." : "Opgeslagen.");
+      if (nieuw) window.scrollTo(0, 0);
+    }).catch(function (err) { melding("klant", err.message); });
+  });
+
+  $("[data-pdf]").addEventListener("change", function (e) {
+    var bestand = e.target.files[0];
+    if (!bestand) return;
+    if (bestand.size > 3 * 1024 * 1024) { melding("klant", "De PDF is groter dan 3 MB."); return; }
+    var lezer = new FileReader();
+    lezer.onload = function () {
+      melding("klant", "Factuur uploaden...");
+      api({ actie: "factuur", id: huidig.id, bestandsnaam: bestand.name, pdf: String(lezer.result).split(",")[1] })
+        .then(function (d) { huidig = d.klant; toonKlantDelen(); melding("klant", "Factuur staat op de pagina."); })
+        .catch(function (err) { melding("klant", err.message); });
+      e.target.value = "";
+    };
+    lezer.readAsDataURL(bestand);
+  });
+  $("[data-pdfweg]").addEventListener("click", function () {
+    api({ actie: "factuurWeg", id: huidig.id }).then(function (d) { huidig = d.klant; toonKlantDelen(); melding("klant", "Factuur verwijderd."); })
+      .catch(function (err) { melding("klant", err.message); });
+  });
+
+  $("[data-nieuwelink]").addEventListener("click", function () {
+    if (!confirm("Nieuwe link maken? De oude link werkt daarna niet meer.")) return;
+    api({ actie: "nieuweLink", id: huidig.id }).then(function (d) { huidig = d.klant; toonKlantDelen(); melding("klant", "Nieuwe link gemaakt. Stuur hem opnieuw naar de klant."); })
+      .catch(function (err) { melding("klant", err.message); });
+  });
+  $("[data-verwijder]").addEventListener("click", function () {
+    if (!confirm("Klant " + huidig.voornaam + " en alle gegevens definitief verwijderen?")) return;
+    api({ actie: "verwijderen", id: huidig.id }).then(laadLijst).catch(function (err) { melding("klant", err.message); });
+  });
+})();

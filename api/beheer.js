@@ -1,0 +1,121 @@
+/*
+  Beheer van de klantpagina's. Alleen voor Stephen, via /beheer.
+  Inloggen met het wachtwoord uit de Vercel-variabele BEHEER_WACHTWOORD (minimaal 12 tekens).
+  Na het inloggen staat er 12 uur een beveiligde cookie (HttpOnly, Secure, SameSite=Strict).
+*/
+const K = require("./_lib/kern");
+
+const MAX_PDF = 3 * 1024 * 1024; // 3 MB
+
+module.exports = async function handler(req, res) {
+  K.priveHeaders(res);
+  try {
+    if (req.method === "GET") return res.status(200).json({ ingelogd: K.ingelogd(req), ingesteld: K.WACHTWOORD.length >= 12 });
+    if (req.method !== "POST") return res.status(405).end();
+    if (!K.zelfdeSite(req)) return res.status(403).json({ fout: "Niet toegestaan" });
+
+    const b = K.leesBody(req);
+
+    if (b.actie === "inloggen") {
+      if (K.WACHTWOORD.length < 12) return res.status(503).json({ fout: "Stel eerst BEHEER_WACHTWOORD in (minimaal 12 tekens) in Vercel." });
+      const sleutel = `pogingen:${K.ip(req)}`;
+      const pogingen = await K.redis("INCR", sleutel);
+      if (pogingen === 1) await K.redis("EXPIRE", sleutel, 900);
+      if (pogingen > 6) return res.status(429).json({ fout: "Te veel pogingen. Probeer het over een kwartier opnieuw." });
+      if (!K.gelijk(String(b.wachtwoord || ""), K.WACHTWOORD)) return res.status(401).json({ fout: "Onjuist wachtwoord." });
+      await K.redis("DEL", sleutel);
+      res.setHeader("Set-Cookie", K.SESSIE_COOKIE(K.maakSessie(), K.SESSIE_UREN * 3600));
+      return res.status(200).json({ ok: true });
+    }
+    if (b.actie === "uitloggen") {
+      res.setHeader("Set-Cookie", K.SESSIE_COOKIE("", 0));
+      return res.status(200).json({ ok: true });
+    }
+
+    if (!K.ingelogd(req)) return res.status(401).json({ fout: "Log opnieuw in." });
+
+    switch (b.actie) {
+      case "lijst": {
+        const ids = (await K.redis("SMEMBERS", "klanten")) || [];
+        const klanten = (await Promise.all(ids.map(K.klantOpId))).filter(Boolean);
+        klanten.forEach((k) => (k.fase = K.fase(k)));
+        klanten.sort((a, c) => String(c.aankomst || "9").localeCompare(String(a.aankomst || "9")));
+        return res.status(200).json({ klanten, paklijst: K.STANDAARD_PAKLIJST });
+      }
+      case "opslaan": {
+        const inv = b.klant || {};
+        let k = inv.id ? await K.klantOpId(inv.id) : null;
+        if (inv.id && !k) return res.status(404).json({ fout: "Klant niet gevonden." });
+        if (!k) {
+          k = { id: K.nieuwId(), token: K.nieuwToken(), aangemaakt: new Date().toISOString() };
+          await K.redis("SET", `link:${k.token}`, k.id);
+          await K.redis("SADD", "klanten", k.id);
+        }
+        const d = (v) => (K.geldigeDatum(v) ? v : "");
+        const t = (v) => (/^\d{2}:\d{2}$/.test(v || "") ? v : "");
+        Object.assign(k, {
+          voornaam: K.tekst(inv.voornaam, 60),
+          achternaam: K.tekst(inv.achternaam, 80),
+          email: K.tekst(inv.email, 254),
+          aankomst: d(inv.aankomst),
+          vertrek: d(inv.vertrek),
+          ophaaltijd: t(inv.ophaaltijd),
+          ophaalplek: K.tekst(inv.ophaalplek, 160),
+          terugtijd: t(inv.terugtijd),
+          intake: { link: /^https:\/\//.test(inv.intake?.link || "") ? K.tekst(inv.intake.link, 500) : "", ingevuld: !!inv.intake?.ingevuld },
+          paklijst: String(inv.paklijst || "").split("\n").map((s) => K.tekst(s, 120)).filter(Boolean).slice(0, 30).join("\n"),
+          sessies: [0, 1, 2].map((i) => ({ datum: d(inv.sessies?.[i]?.datum), tijd: t(inv.sessies?.[i]?.tijd), waar: K.tekst(inv.sessies?.[i]?.waar, 120) })),
+        });
+        const f = inv.factuur || {};
+        k.factuur = { ...(k.factuur || {}), nummer: K.tekst(f.nummer, 40), bedrag: K.tekst(f.bedrag, 20), vervaldatum: d(f.vervaldatum), betaald: !!f.betaald };
+        // Vlucht alleen overschrijven als Stephen hem in het formulier heeft aangepast,
+        // zodat een vlucht die de klant intussen heeft doorgegeven niet verloren gaat.
+        const v = inv.vlucht || {}, was = inv.vluchtOrigineel || {};
+        if (v.heen !== was.heen || v.terug !== was.terug) k.vlucht = { heen: K.tekst(v.heen, 80), terug: K.tekst(v.terug, 80), door: "stephen" };
+        await K.bewaarKlant(k);
+        return res.status(200).json({ ok: true, klant: k });
+      }
+      case "factuur": {
+        const k = await K.klantOpId(b.id);
+        if (!k) return res.status(404).json({ fout: "Klant niet gevonden." });
+        const pdf = String(b.pdf || "");
+        const bytes = Buffer.from(pdf, "base64");
+        if (bytes.length > MAX_PDF) return res.status(413).json({ fout: "De PDF is groter dan 3 MB." });
+        if (bytes.subarray(0, 5).toString() !== "%PDF-") return res.status(400).json({ fout: "Dit is geen PDF." });
+        await K.redis("SET", `klant:${k.id}:factuur`, pdf);
+        k.factuur = { ...(k.factuur || {}), heeftPdf: true, bestand: K.tekst(b.bestandsnaam, 120) };
+        await K.bewaarKlant(k);
+        return res.status(200).json({ ok: true, klant: k });
+      }
+      case "factuurWeg": {
+        const k = await K.klantOpId(b.id);
+        if (!k) return res.status(404).json({ fout: "Klant niet gevonden." });
+        await K.redis("DEL", `klant:${k.id}:factuur`);
+        k.factuur = { ...(k.factuur || {}), heeftPdf: false, bestand: "" };
+        await K.bewaarKlant(k);
+        return res.status(200).json({ ok: true, klant: k });
+      }
+      case "nieuweLink": {
+        const k = await K.klantOpId(b.id);
+        if (!k) return res.status(404).json({ fout: "Klant niet gevonden." });
+        await K.redis("DEL", `link:${k.token}`);
+        k.token = K.nieuwToken();
+        await K.redis("SET", `link:${k.token}`, k.id);
+        await K.bewaarKlant(k);
+        return res.status(200).json({ ok: true, klant: k });
+      }
+      case "verwijderen": {
+        const k = await K.klantOpId(b.id);
+        if (!k) return res.status(404).json({ fout: "Klant niet gevonden." });
+        await K.redis("DEL", `link:${k.token}`, `klant:${k.id}`, `klant:${k.id}:factuur`);
+        await K.redis("SREM", "klanten", k.id);
+        return res.status(200).json({ ok: true });
+      }
+      default:
+        return res.status(400).json({ fout: "Onbekende actie." });
+    }
+  } catch (e) {
+    console.error(e);
+    return res.status(500).json({ fout: String(e.message || e).startsWith("Opslag") ? e.message : "Er ging iets mis." });
+  }
+};
