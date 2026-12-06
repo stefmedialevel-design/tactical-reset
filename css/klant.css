@@ -1,0 +1,84 @@
+/* Klantpagina en beheer: één rustige kolom in de huisstijl. */
+:root { --ink:#0c0b09; --ink-2:#15130f; --ink-3:#1f1c17; --gold:#c8b68f; --gold-l:#ddd0b2; --bone:#ece7dc; --muted:#a7a090; --line:rgb(200 182 143 / .16); --line-s:rgb(200 182 143 / .34);
+  --ff-d:"Barlow Condensed","Arial Narrow",sans-serif; --ff-b:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif; }
+*,*::before,*::after { box-sizing:border-box; }
+[hidden] { display:none !important; }
+html { -webkit-text-size-adjust:100%; }
+body { margin:0; background:var(--ink); color:var(--bone); font:400 1.0625rem/1.65 var(--ff-b); -webkit-font-smoothing:antialiased; }
+a { color:var(--gold); }
+p { margin:0 0 .8em; }
+strong { color:#fff; font-weight:600; }
+:focus-visible { outline:2px solid var(--gold); outline-offset:3px; }
+.kp-wrap { width:min(100% - 2.5rem, 40rem); margin-inline:auto; }
+.kp-wrap--breed { width:min(100% - 2.5rem, 64rem); }
+
+.kp-top { border-bottom:1px solid var(--line); }
+.kp-top .kp-wrap { height:4.25rem; display:flex; align-items:center; justify-content:space-between; gap:1rem; }
+.kp-brand { display:inline-flex; align-items:center; gap:.65rem; font:800 1.3rem/1 var(--ff-d); letter-spacing:.08em; text-transform:uppercase; color:#fff; }
+.kp-brand span { color:var(--gold); }
+.kp-brand img { width:2rem; height:auto; }
+
+.kp-main { padding:clamp(2.5rem, 2rem + 4vw, 5rem) 0 3rem; }
+.kp-held { margin-bottom:2.75rem; }
+.kp-eyebrow { display:flex; align-items:center; gap:.7rem; font:700 .875rem/1.2 var(--ff-d); letter-spacing:.24em; text-transform:uppercase; color:var(--gold); margin-bottom:1rem; }
+.kp-eyebrow::before { content:""; width:2rem; height:2px; background:currentColor; }
+h1 { margin:0; font:800 clamp(2.6rem, 2rem + 3vw, 3.8rem)/.95 var(--ff-d); text-transform:uppercase; color:#fff; }
+h1 span { color:var(--gold); }
+.kp-lead { margin-top:1.2rem; font-size:1.15rem; color:var(--muted); }
+
+.kp-blok { padding:2rem 0; border-top:1px solid var(--line); }
+.kp-blok h2 { margin:0 0 1.2rem; font:700 .95rem/1.2 var(--ff-d); letter-spacing:.22em; text-transform:uppercase; color:var(--gold); }
+.kp-sub { display:block; color:var(--muted); font-size:.95rem; margin-top:.15rem; }
+.kp-klein { font-size:.9rem; color:var(--muted); margin-top:1rem; }
+.kp-rust { color:#fff; font-size:1.1rem; }
+
+.kp-data { margin:0; display:grid; gap:1.1rem; }
+.kp-data div { display:grid; grid-template-columns:7.5rem 1fr; gap:1rem; }
+.kp-data dt { font:700 .9rem/1.65 var(--ff-d); letter-spacing:.12em; text-transform:uppercase; color:var(--muted); }
+.kp-data dd { margin:0; color:#fff; }
+.kp-data dd::first-letter { text-transform:uppercase; }
+
+.kp-taken, .kp-pak, .kp-sessies { list-style:none; margin:0; padding:0; }
+.kp-taken li { display:grid; grid-template-columns:1.6rem 1fr; gap:1rem; padding:1rem 0; border-bottom:1px solid var(--line); }
+.kp-taken li:last-child { border-bottom:0; }
+.kp-vink { width:1.4rem; height:1.4rem; margin-top:.15rem; border:2px solid var(--line-s); border-radius:50%; }
+.kp-taken .is-klaar .kp-vink { background:var(--gold); border-color:var(--gold); position:relative; }
+.kp-taken .is-klaar .kp-vink::after { content:""; position:absolute; left:.38rem; top:.15rem; width:.35rem; height:.65rem; border:solid var(--ink); border-width:0 2px 2px 0; transform:rotate(45deg); }
+.kp-taken .is-klaar strong { color:var(--muted); text-decoration:line-through; text-decoration-color:var(--line-s); }
+.kp-sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }
+
+.kp-vlucht { display:grid; gap:.7rem; margin-top:1rem; }
+.kp-vlucht label, .kp-veld { display:grid; gap:.3rem; font:700 .8rem/1.2 var(--ff-d); letter-spacing:.14em; text-transform:uppercase; color:var(--muted); }
+input, textarea, select { width:100%; padding:.75rem .85rem; font:400 1rem/1.4 var(--ff-b); letter-spacing:0; text-transform:none; color:#fff; background:var(--ink-2); border:1px solid var(--line-s); border-radius:2px; }
+input:focus, textarea:focus { border-color:var(--gold); outline:none; }
+input[type=checkbox] { width:1.2rem; height:1.2rem; accent-color:var(--gold); padding:0; flex:none; }
+.kp-melding { margin:0; color:var(--gold-l); font-size:.95rem; }
+
+.kp-knop { display:inline-flex; align-items:center; justify-content:center; min-height:3rem; padding:0 1.4rem; font:700 1rem/1 var(--ff-d); letter-spacing:.12em; text-transform:uppercase; text-decoration:none; color:var(--ink); background:var(--gold); border:1px solid var(--gold); border-radius:2px; cursor:pointer; justify-self:start; }
+.kp-knop:hover { background:var(--gold-l); }
+.kp-knop--rand { background:transparent; color:#fff; border-color:var(--line-s); }
+.kp-knop--rand:hover { background:transparent; border-color:var(--gold); color:var(--gold); }
+.kp-knop:disabled { opacity:.5; cursor:wait; }
+
+.kp-pak li { border-bottom:1px solid var(--line); }
+.kp-pak label { display:flex; align-items:center; gap:.9rem; padding:.7rem 0; cursor:pointer; }
+.kp-pak input:checked + span { color:var(--muted); text-decoration:line-through; }
+
+.kp-factuur { display:grid; grid-template-columns:1fr auto; gap:1rem 1.2rem; align-items:center; }
+.kp-factuur .kp-knop { grid-column:1 / -1; }
+.kp-status { font:700 .85rem/1 var(--ff-d); letter-spacing:.16em; text-transform:uppercase; padding:.5rem .75rem; border:1px solid var(--line-s); color:var(--gold-l); }
+.kp-status.is-betaald { background:var(--gold); border-color:var(--gold); color:var(--ink); }
+
+.kp-sessies li { display:grid; grid-template-columns:2.4rem 1fr; gap:1rem; padding:1rem 0; border-bottom:1px solid var(--line); }
+.kp-sessies li:last-child { border-bottom:0; }
+.kp-nr { font:800 1.8rem/1 var(--ff-d); color:var(--gold); }
+.kp-sessies .is-klaar .kp-nr, .kp-sessies .is-klaar strong { color:var(--muted); }
+
+.kp-contact p:last-child { margin-bottom:0; }
+.kp-nood { margin-top:1.2rem; padding:1rem 1.1rem; border-left:2px solid var(--gold); background:var(--ink-2); }
+.kp-link { font-size:1.05rem; }
+
+.kp-voet { border-top:1px solid var(--line); padding:1.6rem 0 2.4rem; font-size:.85rem; color:var(--muted); }
+.kp-voet a { color:var(--muted); }
+
+@media (max-width: 30rem) { .kp-data div { grid-template-columns:1fr; gap:.1rem; } }
