@@ -75,7 +75,6 @@ input[type=checkbox] { width:1.2rem; height:1.2rem; accent-color:var(--gold); pa
 .kp-sessies .is-klaar .kp-nr, .kp-sessies .is-klaar strong { color:var(--muted); }
 
 .kp-contact p:last-child { margin-bottom:0; }
-.kp-nood { margin-top:1.2rem; padding:1rem 1.1rem; border-left:2px solid var(--gold); background:var(--ink-2); }
 .kp-link { font-size:1.05rem; }
 
 .kp-voet { border-top:1px solid var(--line); padding:1.6rem 0 2.4rem; font-size:.85rem; color:var(--muted); }
@@ -103,3 +102,18 @@ input[type=checkbox] { width:1.2rem; height:1.2rem; accent-color:var(--gold); pa
 .kp-keuze input:checked + span { border-color:var(--gold); color:var(--ink); background:var(--gold); }
 .kp-keuze input:focus-visible + span { outline:2px solid var(--gold); outline-offset:2px; }
 @media (max-width: 30rem) { .kp-gegevens .kp-velden { grid-template-columns:1fr; } }
+.kp-betalen { margin-top:1.4rem; padding:1.1rem 1.2rem; background:var(--ink-2); border-left:2px solid var(--gold); }
+.kp-betalen__kop { margin:0 0 .8rem; font:700 .85rem/1.2 var(--ff-d); letter-spacing:.16em; text-transform:uppercase; color:#fff; }
+.kp-betalen > .kp-knop { margin-bottom:.4rem; }
+.kp-bank { margin:0; display:grid; gap:.55rem; }
+.kp-bank div { display:grid; grid-template-columns:7rem 1fr; gap:.8rem; align-items:center; }
+.kp-bank dt { color:var(--muted); font-size:.95rem; }
+.kp-bank dd { margin:0; display:flex; align-items:center; gap:.7rem; flex-wrap:wrap; color:#fff; font-weight:500; }
+.kp-kopieer { background:none; border:1px solid var(--line-s); color:var(--gold); font:700 .72rem/1 var(--ff-d); letter-spacing:.12em; text-transform:uppercase; padding:.4rem .55rem; cursor:pointer; border-radius:2px; }
+.kp-kopieer:hover { border-color:var(--gold); }
+@media (max-width: 30rem) { .kp-bank div { grid-template-columns:1fr; gap:.1rem; } }
+/* Kalender- en klokicoontjes in Sand */
+input[type=date]::-webkit-calendar-picker-indicator, input[type=time]::-webkit-calendar-picker-indicator {
+  cursor:pointer; opacity:1;
+  filter: invert(80%) sepia(17%) saturate(560%) hue-rotate(2deg) brightness(92%) contrast(88%);
+}

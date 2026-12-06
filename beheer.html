@@ -10,8 +10,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/klant.css?v=4">
-  <link rel="stylesheet" href="css/beheer.css?v=4">
+  <link rel="stylesheet" href="css/klant.css?v=5">
+  <link rel="stylesheet" href="css/beheer.css?v=5">
 </head>
 <body>
 <header class="kp-top"><div class="kp-wrap kp-wrap--breed">
@@ -108,6 +108,7 @@
           <label class="kp-veld">Btw-nummer klant<input name="factuur.btwnr" maxlength="30"></label>
           <label class="kp-veld">Referentie klant (optioneel)<input name="factuur.referentie" maxlength="60"></label>
         </div>
+        <label class="kp-veld">Betaallink (optioneel, bijv. Tikkie of betaalverzoek van je bank)<input name="factuur.betaallink" type="url" placeholder="https://tikkie.me/..."></label>
         <label class="bh-vink"><input type="checkbox" name="factuur.betaald"> Betaald</label>
         <div class="bh-pdf">
           <a class="kp-knop kp-knop--rand" data-factuurbekijk href="#" target="_blank" rel="noopener noreferrer">Bekijk factuur (PDF)</a>
@@ -118,8 +119,9 @@
       </fieldset>
 
       <fieldset><legend>Intakevragenlijst</legend>
-        <label class="kp-veld">Link naar de vragenlijst<input name="intake.link" type="url" placeholder="https://..."></label>
-        <label class="bh-vink"><input type="checkbox" name="intake.ingevuld"> Ingevuld</label>
+        <p class="kp-klein" style="margin:0">Heb je een online vragenlijst voor de intake, bijvoorbeeld een Google Formulier of Typeform? Plak de link hier. De klant ziet dan de taak "Intakevragenlijst invullen" met een knop. Vink "Ingevuld" aan zodra je de antwoorden hebt. Laat je het leeg, dan verschijnt deze taak niet.</p>
+        <label class="kp-veld">Link naar je online vragenlijst (optioneel)<input name="intake.link" type="url" placeholder="https://forms.gle/..."></label>
+        <label class="bh-vink"><input type="checkbox" name="intake.ingevuld"> De klant heeft de vragenlijst ingevuld</label>
       </fieldset>
 
       <fieldset><legend>Paklijst</legend>
@@ -144,6 +146,6 @@
     </div>
   </section>
 </main>
-<script src="js/beheer.js?v=4" defer></script>
+<script src="js/beheer.js?v=5" defer></script>
 </body>
 </html>
