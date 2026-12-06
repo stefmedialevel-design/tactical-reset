@@ -22,3 +22,5 @@
 .bh-opslaan { display:flex; align-items:center; gap:1.2rem; padding:1.2rem 0; border-top:1px solid var(--line); position:sticky; bottom:0; background:var(--ink); }
 .bh-gevaar { display:flex; flex-wrap:wrap; justify-content:space-between; gap:1rem; padding-top:2rem; border-top:1px solid var(--line); }
 @media (max-width: 44rem) { .bh-rij3, .bh-sessie { grid-template-columns:1fr; } }
+.bh-status { margin:0; padding:.8rem 1rem; background:var(--ink-2); border-left:2px solid var(--gold); font-size:.95rem; color:var(--bone); }
+.bh-status:empty { display:none; }

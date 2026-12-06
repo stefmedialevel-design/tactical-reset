@@ -54,7 +54,7 @@
         li.innerHTML = '<div><strong>' + esc(k.voornaam + " " + (k.achternaam || "")) + '</strong><span class="bh-fase">' + FASE[k.fase] + '</span>' +
           '<span class="kp-sub">' + (k.aankomst ? datum(k.aankomst) + " tot " + datum(k.vertrek) : "Nog geen data") +
           " · " + (k.vlucht && k.vlucht.heenNr ? "vlucht " + esc(k.vlucht.heenNr) + " landt " + esc(k.vlucht.heenTijd) : "vlucht nog niet doorgegeven") +
-          " · factuur " + (k.factuur && k.factuur.betaald ? "betaald" : "open") + "</span></div>" +
+          " · factuur " + (!k.factuur || !k.factuur.nummer ? "wacht op gegevens" : k.factuur.betaald ? esc(k.factuur.nummer) + " betaald" : esc(k.factuur.nummer) + " open") + "</span></div>" +
           '<div class="bh-knoppen"><button class="kp-knop kp-knop--rand" type="button">Kopieer link</button><button class="kp-knop" type="button">Open</button></div>';
         var knoppen = li.querySelectorAll("button");
         knoppen[0].addEventListener("click", function () { kopieer(linkVan(k), knoppen[0]); });
@@ -79,8 +79,15 @@
 
   function open(k) {
     huidig = k;
-    form.reset();
     melding("klant", "");
+    vul(k);
+    toonKlantDelen();
+    toon("klant");
+  }
+
+  // Formulier vullen met de gegevens zoals ze opgeslagen zijn
+  function vul(k) {
+    form.reset();
     Array.prototype.forEach.call(form.elements, function (el) {
       if (!el.name) return;
       var v = k ? waarde(k, el.name) : undefined;
@@ -89,10 +96,8 @@
       else el.value = v == null ? "" : v;
     });
     if (!k || !k.paklijst) veld("paklijst").value = standaardPak;
-    if (!k) { veld("factuur.nummer").value = volgendNummer; veld("factuur.datum").value = new Date().toISOString().slice(0, 10); }
+    veld("factuur.nummer").placeholder = "Automatisch (" + volgendNummer + ")";
     rekenTotaal();
-    toonKlantDelen();
-    toon("klant");
   }
 
   function toonKlantDelen() {
@@ -103,6 +108,11 @@
     $("[data-pdf]").closest(".bh-pdf").hidden = !k;
     if (!k) return;
     $("[data-factuurbekijk]").href = linkVan(k) + "?factuur=1";
+    var fs = k.factuur || {};
+    $("[data-factuurbekijk]").hidden = !(fs.heeftPdf || (fs.nummer && fs.datum));
+    $("[data-factuurstatus]").textContent = fs.nummer && fs.datum
+      ? "Uitgegeven als " + fs.nummer + " op " + datum(fs.datum) + (fs.door === "klant" ? ", met gegevens van de klant" : "") + ". Pas je nu klantgegevens of het bedrag aan, dan verandert de PDF mee onder hetzelfde nummer. Is hij al betaald of geboekt, maak dan in je boekhouding een creditfactuur en vul hier een nieuw nummer in."
+      : (fs.door === "klant" ? "De klant heeft gegevens ingevuld." : "Wacht op factuurgegevens van de klant.");
     var link = linkVan(k);
     $("[data-link]").textContent = link;
     $("[data-open]").href = link;
@@ -117,19 +127,28 @@
 
   /* Totaal incl. btw live tonen */
   function getal(t) { t = String(t || "").replace(/[^\d,.-]/g, ""); if (t.indexOf(",") > -1) t = t.replace(/\./g, "").replace(",", "."); else if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, ""); return parseFloat(t) || 0; }
+  var bedrag = function (n) { return n.toLocaleString("nl-NL", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+  var pct = function () { return Number(veld("factuur.btwPct").value); };
+  // Prijs ex btw → totaal incl. btw
   function rekenTotaal() {
     var prijs = veld("factuur.prijs").value ? getal(veld("factuur.prijs").value) : 5450;
-    var tot = Math.round(prijs * (100 + Number(veld("factuur.btwPct").value))) / 100;
-    $("[data-totaal]").value = "€ " + tot.toLocaleString("nl-NL", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    $("[data-totaal]").value = "€ " + bedrag(Math.round(prijs * (100 + pct())) / 100);
+  }
+  // Totaal incl. btw → prijs ex btw (Nederlandse notatie: 6.594,50 of € 6594,50)
+  function rekenPrijs() {
+    var tot = getal($("[data-totaal]").value);
+    if (tot > 0) veld("factuur.prijs").value = bedrag(Math.round(tot / (1 + pct() / 100) * 100) / 100);
   }
   veld("factuur.prijs").addEventListener("input", rekenTotaal);
   veld("factuur.btwPct").addEventListener("change", rekenTotaal);
+  $("[data-totaal]").addEventListener("input", rekenPrijs);
+  $("[data-totaal]").addEventListener("blur", rekenTotaal);
 
   $("[data-kopieer]").addEventListener("click", function (e) { kopieer(linkVan(huidig), e.target); });
 
   form.addEventListener("submit", function (e) {
     e.preventDefault();
-    var k = { id: huidig && huidig.id, vluchtOrigineel: (huidig && huidig.vlucht) || {} };
+    var k = { id: huidig && huidig.id, vluchtOrigineel: (huidig && huidig.vlucht) || {}, gegevensOrigineel: (huidig && huidig.factuur) || {} };
     Array.prototype.forEach.call(form.elements, function (el) {
       if (!el.name) return;
       var delen = el.name.split("."), doel = k;
@@ -140,6 +159,7 @@
     api({ actie: "opslaan", klant: k }).then(function (d) {
       var nieuw = !huidig;
       huidig = d.klant;
+      vul(huidig);
       toonKlantDelen();
       melding("klant", nieuw ? "Opgeslagen. De persoonlijke link staat bovenaan." : "Opgeslagen.");
       if (nieuw) window.scrollTo(0, 0);

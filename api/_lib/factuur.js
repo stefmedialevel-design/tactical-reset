@@ -51,8 +51,59 @@ function vervaldatum(f) {
   if (f.vervaldatum) return f.vervaldatum;
   return f.datum ? plusDagen(f.datum, VAST.termijn) : "";
 }
-// Genoeg gegevens om een factuur te maken?
+// Is de factuur uitgegeven (nummer en datum) en staan de klantgegevens erop?
 const compleet = (f) => !!(f && f.nummer && f.datum && (f.bedrijf || f.tav));
+
+/* ---------- Factuurgegevens van de klant ---------- */
+// De klant vult deze zelf in op zijn pagina; Stephen kan ze in het beheer aanpassen.
+const KLANT_VELDEN = { bedrijf: 120, tav: 120, straat: 120, postcode: 120, land: 60, kvk: 20, btwnr: 30, referentie: 60 };
+function schoneGegevens(b, K) {
+  const g = { soort: b?.soort === "particulier" ? "particulier" : "bedrijf" };
+  for (const [veld, max] of Object.entries(KLANT_VELDEN)) g[veld] = K.tekst(b?.[veld], max);
+  if (g.soort === "particulier") { g.bedrijf = ""; g.kvk = ""; g.btwnr = ""; }
+  g.btwnr = g.btwnr.toUpperCase().replace(/\s+/g, "");
+  return g;
+}
+// Genoeg gegevens om de factuur uit te geven?
+function gegevensCompleet(f) {
+  if (!f) return false;
+  const naam = f.soort === "particulier" ? f.tav : f.bedrijf;
+  return !!(naam && f.straat && f.postcode);
+}
+
+// Volgend factuurnummer: TR-<jaar>-<hoogste nummer van dat jaar + 1>.
+// De teller staat los van de klanten, zodat een verwijderde klant zijn nummer niet vrijgeeft.
+const nrVan = (nummer, jaar) => Number((String(nummer || "").match(new RegExp(`^TR-${jaar}-(\\d+)$`)) || [])[1] || 0);
+function volgendNummer(klanten, jaar, teller = 0) {
+  const hoogste = Math.max(Number(teller) || 0, ...klanten.map((k) => nrVan(k?.factuur?.nummer, jaar)));
+  return `TR-${jaar}-${String(hoogste + 1).padStart(3, "0")}`;
+}
+async function teller(K, jaar) { return Number(await K.redis("GET", `factuurteller:${jaar}`)) || 0; }
+// Onthoud het hoogste uitgegeven nummer van dat jaar.
+async function onthoudNummer(K, nummer) {
+  const m = String(nummer || "").match(/^TR-(\d{4})-(\d+)$/);
+  if (!m) return;
+  if (Number(m[2]) > (await teller(K, m[1]))) await K.redis("SET", `factuurteller:${m[1]}`, Number(m[2]));
+}
+
+// Geeft de factuur uit zodra de gegevens compleet zijn: nummer en datum worden dan vastgezet.
+// Daarna verandert het nummer nooit meer vanzelf; zo ontstaat er geen verschil met je administratie.
+async function geefUit(k, K) {
+  const f = (k.factuur = k.factuur || {});
+  if (f.nummer && f.datum) { if (!f.uitgegeven) f.uitgegeven = new Date().toISOString(); return false; }
+  if (!gegevensCompleet(f)) return false;
+  const vandaag = K.vandaag();
+  if (!f.nummer) {
+    const ids = (await K.redis("SMEMBERS", "klanten")) || [];
+    const klanten = (await Promise.all(ids.map(K.klantOpId))).filter((x) => x && x.id !== k.id);
+    const jaar = vandaag.slice(0, 4);
+    f.nummer = volgendNummer(klanten, jaar, await teller(K, jaar));
+  }
+  if (!f.datum) f.datum = vandaag;
+  f.uitgegeven = new Date().toISOString();
+  await onthoudNummer(K, f.nummer);
+  return true;
+}
 
 /* ---------- PDF ---------- */
 function maakFactuurPdf(k) {
@@ -218,4 +269,4 @@ function maakFactuurPdf(k) {
   });
 }
 
-module.exports = { maakFactuurPdf, bedragen, geld, compleet, vervaldatum, PRIJS_STANDAARD, VAST };
+module.exports = { maakFactuurPdf, bedragen, geld, compleet, vervaldatum, PRIJS_STANDAARD, VAST, KLANT_VELDEN, schoneGegevens, gegevensCompleet, volgendNummer, geefUit, teller, onthoudNummer };

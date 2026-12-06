@@ -2,7 +2,8 @@
   De persoonlijke klantpagina. Bereikbaar via /k/<geheime-link> (zie vercel.json).
     GET               → de pagina
     GET  &factuur=1   → de factuur als PDF
-    POST {heenNr,heenDatum,heenTijd,terugNr,terugDatum,terugTijd} → klant geeft zijn vluchten door
+    POST {soort:"vlucht", heenNr, heenDatum, heenTijd, terugNr, terugDatum, terugTijd} → vluchten doorgeven
+    POST {soort:"factuur", bedrijf|tav, straat, postcode, ...}                      → factuurgegevens invullen
   Geen wachtwoord: de link zelf is de sleutel (192 bits, niet te raden).
 */
 const K = require("./_lib/kern");
@@ -19,9 +20,18 @@ module.exports = async function handler(req, res) {
   if (req.method === "POST") {
     if (!K.zelfdeSite(req)) return res.status(403).json({ ok: false });
     const b = K.leesBody(req);
-    const v = K.schoneVlucht(b, "klant");
-    if (!K.vluchtCompleet(v)) return res.status(400).json({ ok: false });
-    klant.vlucht = v;
+    if (b.formulier === "factuur") {
+      // Na uitgifte staat de factuur vast; wijzigen gaat dan via Stephen.
+      if (F.compleet(klant.factuur) || klant.factuur?.heeftPdf) return res.status(409).json({ ok: false });
+      const g = F.schoneGegevens(b, K);
+      if (!F.gegevensCompleet(g)) return res.status(400).json({ ok: false });
+      klant.factuur = { ...(klant.factuur || {}), ...g, door: "klant" };
+      await F.geefUit(klant, K);
+    } else {
+      const v = K.schoneVlucht(b, "klant");
+      if (!K.vluchtCompleet(v)) return res.status(400).json({ ok: false });
+      klant.vlucht = v;
+    }
     await K.bewaarKlant(klant);
     return res.status(200).json({ ok: true });
   }
@@ -129,9 +139,16 @@ function pagina(k, token) {
       klaar: vluchtKlaar,
       titel: "Vlucht doorgeven",
       uitleg: vluchtKlaar ? "Ontvangen. Dank je." : "Dan weet ik precies wanneer ik je ophaal.",
-      extra: vluchtKlaar ? "" : vluchtForm(k, token, "Doorgeven"),
+      extra: vluchtKlaar ? "" : invullen(vluchtForm(k, token, "Doorgeven")),
     });
-    if (heeftFactuur) taken.push({
+    // Eén taak voor de factuur, in twee stappen: eerst gegevens, dan betalen.
+    if (!heeftFactuur) taken.push({
+      klaar: false,
+      titel: "Factuurgegevens invullen",
+      uitleg: "Op wiens naam komt de factuur? Daarna staat hij direct voor je klaar.",
+      extra: invullen(factuurForm(k, token)),
+    });
+    else taken.push({
       klaar: !!fac.betaald,
       titel: "Factuur betalen",
       uitleg: fac.betaald ? "Betaald. Dank je." : `${verval ? `Graag vóór ${esc(K.datumKort(verval))}. ` : ""}<a href="#factuur">Naar de factuur</a>`,
@@ -200,6 +217,34 @@ function vluchtForm(k, token, knop) {
       <label>Vertrekt om<input name="terugTijd" type="time" value="${w("terugTijd")}"></label>
     </fieldset>
     <button class="kp-knop" type="submit">${knop}</button><p class="kp-melding" data-melding role="status"></p></form>`;
+}
+
+// Formulier pas tonen als de klant erop klikt: rustiger beeld.
+const invullen = (form) => `<details class="kp-invullen"><summary class="kp-knop kp-knop--rand">Invullen</summary>${form}</details>`;
+
+function factuurForm(k, token) {
+  const f = k.factuur || {};
+  const w = (veld, standaard = "") => esc(f[veld] || standaard);
+  const naam = [k.voornaam, k.achternaam].filter(Boolean).join(" ");
+  const particulier = f.soort === "particulier";
+  return `<form class="kp-vlucht kp-gegevens" data-vlucht data-factuurform action="/k/${token}" method="post">
+    <input type="hidden" name="formulier" value="factuur">
+    <div class="kp-keuze" role="radiogroup" aria-label="Factuur op naam van">
+      <label><input type="radio" name="soort" value="bedrijf" ${particulier ? "" : "checked"}><span>Op mijn bedrijf</span></label>
+      <label><input type="radio" name="soort" value="particulier" ${particulier ? "checked" : ""}><span>Op mijn naam</span></label>
+    </div>
+    <div class="kp-velden">
+      <label data-alleen="bedrijf">Bedrijfsnaam<input name="bedrijf" maxlength="120" value="${w("bedrijf")}" autocomplete="organization" ${particulier ? "" : "required"}></label>
+      <label><span data-alleen="bedrijf">T.a.v.</span><span data-alleen="particulier">Voor- en achternaam</span><input name="tav" maxlength="120" value="${w("tav", naam)}" autocomplete="name"></label>
+      <label class="kp-breed">Straat en huisnummer<input name="straat" maxlength="120" value="${w("straat")}" autocomplete="street-address" required></label>
+      <label>Postcode en plaats<input name="postcode" maxlength="120" value="${w("postcode")}" placeholder="5042 WX Tilburg" required></label>
+      <label>Land<input name="land" maxlength="60" value="${w("land", "Nederland")}" autocomplete="country-name"></label>
+      <label data-alleen="bedrijf">KvK-nummer<input name="kvk" maxlength="20" value="${w("kvk")}" inputmode="numeric"></label>
+      <label data-alleen="bedrijf">Btw-nummer <small>(optioneel)</small><input name="btwnr" maxlength="30" value="${w("btwnr")}"></label>
+      <label class="kp-breed">Referentie of inkoopnummer <small>(optioneel)</small><input name="referentie" maxlength="60" value="${w("referentie")}"></label>
+    </div>
+    <p class="kp-klein">Na het opslaan maak ik je factuur direct aan. Klopt er daarna iets niet, mail het me, dan pas ik het aan.</p>
+    <button class="kp-knop" type="submit">Factuur aanmaken</button><p class="kp-melding" data-melding role="status"></p></form>`;
 }
 
 function blok(titel, inhoud) {
