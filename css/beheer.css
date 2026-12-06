@@ -24,3 +24,9 @@
 @media (max-width: 44rem) { .bh-rij3, .bh-sessie { grid-template-columns:1fr; } }
 .bh-status { margin:0; padding:.8rem 1rem; background:var(--ink-2); border-left:2px solid var(--gold); font-size:.95rem; color:var(--bone); }
 .bh-status:empty { display:none; }
+.bh-backup { margin-top:2.5rem; border-top:1px solid var(--line, rgba(255,255,255,.12)); padding-top:1rem; }
+.bh-backup summary { cursor:pointer; color:var(--gold); font-weight:600; }
+.bh-backup[open] summary { margin-bottom:.8rem; }
+.bh-backup h3 { margin:1.6rem 0 .4rem; font-size:1rem; }
+.bh-backup label { display:block; margin:.7rem 0; }
+.bh-backup input { display:block; width:100%; margin-top:.3rem; }

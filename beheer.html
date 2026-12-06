@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/klant.css?v=5">
-  <link rel="stylesheet" href="css/beheer.css?v=5">
+  <link rel="stylesheet" href="css/beheer.css?v=6">
 </head>
 <body>
 <header class="kp-top"><div class="kp-wrap kp-wrap--breed">
@@ -41,6 +41,18 @@
     <p class="kp-melding" data-melding role="status"></p>
     <ul class="bh-lijst" data-lijst></ul>
     <p class="kp-klein">Verwijder een klant als de nazorg klaar is. Dan zijn alle gegevens en de link direct weg.</p>
+
+    <details class="bh-backup">
+      <summary>Backups</summary>
+      <p class="kp-klein">Elke nacht maakt GitHub automatisch een versleutelde backup van alle klanten, links, facturen en factuurnummers. Die blijft 30 dagen bewaard. Hier download je er direct een of zet je er een terug.</p>
+      <div class="bh-knoppen"><button class="kp-knop kp-knop--rand" type="button" data-backup>Download backup</button></div>
+      <h3>Backup terugzetten</h3>
+      <p class="kp-klein">Alle huidige klantgegevens worden vervangen door die uit de backup. Je krijgt eerst automatisch een backup van de huidige stand.</p>
+      <label>Backupbestand (.json)<input type="file" accept=".json,application/json" data-terugbestand></label>
+      <label>Typ TERUGZETTEN om te bevestigen<input type="text" autocomplete="off" data-terugbevestig></label>
+      <div class="bh-knoppen"><button class="kp-knop kp-knop--rand bh-rood" type="button" data-terugzetten>Backup terugzetten</button></div>
+      <p class="kp-melding" data-backupmelding role="status"></p>
+    </details>
   </section>
 
   <!-- Klant bewerken -->
@@ -146,6 +158,6 @@
     </div>
   </section>
 </main>
-<script src="js/beheer.js?v=5" defer></script>
+<script src="js/beheer.js?v=6" defer></script>
 </body>
 </html>
