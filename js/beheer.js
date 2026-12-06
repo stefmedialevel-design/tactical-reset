@@ -194,4 +194,39 @@
     if (!confirm("Klant " + huidig.voornaam + " en alle gegevens definitief verwijderen?")) return;
     api({ actie: "verwijderen", id: huidig.id }).then(laadLijst).catch(function (err) { melding("klant", err.message); });
   });
+
+  /* ---------- Backups ---------- */
+  function bewaarBestand(naam, inhoud) {
+    var url = URL.createObjectURL(new Blob([inhoud], { type: "application/json" }));
+    var a = document.createElement("a"); a.href = url; a.download = naam; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+  }
+  function backupMelding(t) { $("[data-backupmelding]").textContent = t || ""; }
+  function downloadBackup() {
+    return api({ actie: "backup" }).then(function (d) { bewaarBestand(d.bestand, d.inhoud); return d; });
+  }
+  $("[data-backup]").addEventListener("click", function () {
+    backupMelding("Backup maken...");
+    downloadBackup().then(function (d) { backupMelding("Gedownload: " + d.bestand + " (" + d.klanten + " klanten). Versleuteld, alleen te openen met je BACKUP_SLEUTEL."); })
+      .catch(function (e) { backupMelding(e.message); });
+  });
+  $("[data-terugzetten]").addEventListener("click", function () {
+    var bestand = $("[data-terugbestand]").files[0];
+    var bevestig = $("[data-terugbevestig]").value.trim();
+    if (!bestand) return backupMelding("Kies eerst een backupbestand.");
+    if (bevestig !== "TERUGZETTEN") return backupMelding("Typ TERUGZETTEN om te bevestigen.");
+    var knop = $("[data-terugzetten]"); knop.disabled = true;
+    backupMelding("Eerst een backup van de huidige stand...");
+    bestand.text().then(function (inhoud) {
+      return downloadBackup().then(function () {
+        backupMelding("Terugzetten...");
+        return api({ actie: "terugzetten", inhoud: inhoud, bevestiging: bevestig });
+      });
+    }).then(function (d) {
+      backupMelding("Teruggezet: " + d.klanten + " klanten uit de backup van " + new Date(d.gemaakt).toLocaleString("nl-NL") + ".");
+      $("[data-terugbevestig]").value = ""; $("[data-terugbestand]").value = "";
+      laadLijst();
+    }).catch(function (e) { backupMelding(e.message); })
+      .then(function () { knop.disabled = false; });
+  });
 })();

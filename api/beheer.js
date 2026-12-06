@@ -5,6 +5,7 @@
 */
 const K = require("./_lib/kern");
 const F = require("./_lib/factuur");
+const B = require("./_lib/backup");
 
 const MAX_PDF = 3 * 1024 * 1024; // 3 MB
 
@@ -137,11 +138,22 @@ module.exports = async function handler(req, res) {
         await K.redis("SREM", "klanten", k.id);
         return res.status(200).json({ ok: true });
       }
+      case "backup": {
+        if (!B.ingesteld()) return res.status(503).json({ fout: "Stel eerst BACKUP_SLEUTEL in (minimaal 24 tekens) in Vercel en klik daarna op Redeploy." });
+        const dump = await B.maakDump(K);
+        return res.status(200).json({ ok: true, bestand: B.bestandsnaam(dump.gemaakt), inhoud: B.versleutel(dump), klanten: dump.sets.klanten.length });
+      }
+      case "terugzetten": {
+        if (b.bevestiging !== "TERUGZETTEN") return res.status(400).json({ fout: "Typ TERUGZETTEN om te bevestigen." });
+        const dump = B.ontsleutel(String(b.inhoud || ""));
+        const r = await B.zetTerug(K, dump);
+        return res.status(200).json({ ok: true, ...r });
+      }
       default:
         return res.status(400).json({ fout: "Onbekende actie." });
     }
   } catch (e) {
     console.error(e);
-    return res.status(500).json({ fout: String(e.message || e).startsWith("Opslag") ? e.message : "Er ging iets mis." });
+    return res.status(500).json({ fout: /^(Opslag|Backup)/.test(String(e.message || e)) ? e.message : "Er ging iets mis." });
   }
 };
