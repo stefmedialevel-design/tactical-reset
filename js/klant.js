@@ -30,19 +30,28 @@
     form.addEventListener("submit", function (e) {
       e.preventDefault();
       var melding = form.querySelector("[data-melding]");
-      var knop = form.querySelector("button");
+      var knop = form.querySelector("button[type=submit], button:not([type])");
+      var klaar = function (tekst) { knop.disabled = false; melding.textContent = tekst; };
       knop.disabled = true;
-      melding.textContent = "";
+      melding.textContent = "Even geduld...";
+      var stop = window.AbortController ? new AbortController() : null;
+      var wekker = setTimeout(function () { if (stop) stop.abort(); }, 15000);
+      var data = {};
+      new FormData(form).forEach(function (w, k) { data[k] = w; });
       fetch(location.pathname, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(Object.fromEntries(new FormData(form))),
+        body: JSON.stringify(data),
+        signal: stop ? stop.signal : undefined,
       }).then(function (r) {
-        if (!r.ok) throw new Error();
-        location.reload();
+        return r.json().catch(function () { return {}; }).then(function (d) {
+          clearTimeout(wekker);
+          if (r.ok && d.ok) { melding.textContent = "Opgeslagen."; location.reload(); return; }
+          klaar(d.fout || "Dat lukte niet. Probeer het opnieuw of mail het me.");
+        });
       }).catch(function () {
-        knop.disabled = false;
-        melding.textContent = "Dat lukte niet. Controleer de velden of mail het me.";
+        clearTimeout(wekker);
+        klaar("Geen verbinding of het duurde te lang. Probeer het opnieuw.");
       });
     });
   });

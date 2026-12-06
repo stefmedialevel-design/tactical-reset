@@ -116,8 +116,12 @@ function ingelogd(req) {
 const SESSIE_COOKIE = (waarde, maxAge) =>
   `tr_beheer=${waarde}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${maxAge}`;
 
+// Alleen verzoeken vanaf onze eigen pagina's. Moderne browsers sturen Sec-Fetch-Site mee;
+// let op: door Referrer-Policy no-referrer kan Origin "null" zijn, dus daar vertrouwen we niet op alleen.
 function zelfdeSite(req) {
-  const herkomst = req.headers.origin || req.headers.referer || "";
+  const sfs = req.headers["sec-fetch-site"];
+  if (sfs) return sfs === "same-origin";
+  const herkomst = req.headers.origin && req.headers.origin !== "null" ? req.headers.origin : req.headers.referer || "";
   try { return new URL(herkomst).host === req.headers.host; } catch { return false; }
 }
 const ip = (req) => String(req.headers["x-forwarded-for"] || "").split(",")[0].trim() || "onbekend";
