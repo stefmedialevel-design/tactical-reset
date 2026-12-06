@@ -1,0 +1,42 @@
+# Dagelijkse backup van de klantpagina's.
+# Haalt elke nacht een VERSLEUTELDE backup op van https://www.tacticalreset.nl/api/backup
+# en bewaart die 30 dagen als artifact bij deze workflow (tabblad Actions > Dagelijkse backup).
+# Nodig: repository secret BACKUP_SLEUTEL, gelijk aan de Vercel-variabele BACKUP_SLEUTEL.
+# Mislukt de backup, dan stuurt GitHub je een e-mail.
+name: Dagelijkse backup
+
+on:
+  schedule:
+    - cron: "17 2 * * *" # 03:17 Nederlandse wintertijd
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Backup ophalen
+        env:
+          BACKUP_SLEUTEL: ${{ secrets.BACKUP_SLEUTEL }}
+        run: |
+          set -euo pipefail
+          if [ -z "${BACKUP_SLEUTEL}" ]; then echo "::error::Secret BACKUP_SLEUTEL ontbreekt"; exit 1; fi
+          bestand="tactical-reset-backup-$(date -u +%Y-%m-%d).json"
+          curl -fsS --retry 3 --retry-delay 20 --max-time 120 \
+            -H "Authorization: Bearer ${BACKUP_SLEUTEL}" \
+            -o "$bestand" https://www.tacticalreset.nl/api/backup
+          # Alleen bewaren als het echt een versleutelde backup is
+          jq -e '.formaat == "tactical-reset-backup" and (.data | length > 0)' "$bestand" > /dev/null
+          echo "Backup gemaakt: $(jq -r '.klanten' "$bestand") klanten, $(du -h "$bestand" | cut -f1)"
+          echo "BESTAND=$bestand" >> "$GITHUB_ENV"
+
+      - name: Backup bewaren (30 dagen)
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.BESTAND }}
+          path: ${{ env.BESTAND }}
+          retention-days: 30
+          if-no-files-found: error

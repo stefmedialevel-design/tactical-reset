@@ -116,8 +116,12 @@ function ingelogd(req) {
 const SESSIE_COOKIE = (waarde, maxAge) =>
   `tr_beheer=${waarde}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${maxAge}`;
 
+// Alleen verzoeken vanaf onze eigen pagina's. Moderne browsers sturen Sec-Fetch-Site mee;
+// let op: door Referrer-Policy no-referrer kan Origin "null" zijn, dus daar vertrouwen we niet op alleen.
 function zelfdeSite(req) {
-  const herkomst = req.headers.origin || req.headers.referer || "";
+  const sfs = req.headers["sec-fetch-site"];
+  if (sfs) return sfs === "same-origin";
+  const herkomst = req.headers.origin && req.headers.origin !== "null" ? req.headers.origin : req.headers.referer || "";
   try { return new URL(herkomst).host === req.headers.host; } catch { return false; }
 }
 const ip = (req) => String(req.headers["x-forwarded-for"] || "").split(",")[0].trim() || "onbekend";
@@ -132,6 +136,20 @@ function priveHeaders(res) {
   res.setHeader("X-Robots-Tag", "noindex, nofollow, noarchive");
 }
 
+/* ---------- Vluchtgegevens (vult de klant zelf in) ---------- */
+const VLUCHT_VELDEN = ["heenNr", "heenDatum", "heenTijd", "terugNr", "terugDatum", "terugTijd"];
+function schoneVlucht(b, door) {
+  const v = { door };
+  for (const veld of VLUCHT_VELDEN) {
+    const w = String(b?.[veld] ?? "").trim();
+    if (veld.endsWith("Nr")) v[veld] = tekst(w, 12).toUpperCase();
+    else if (veld.endsWith("Datum")) v[veld] = geldigeDatum(w) ? w : "";
+    else v[veld] = /^\d{2}:\d{2}$/.test(w) ? w : "";
+  }
+  return v;
+}
+const vluchtCompleet = (v) => !!(v && v.heenNr && v.heenDatum && v.heenTijd);
+
 const CONTACT = {
   naam: "Stephen Franzen",
   email: process.env.CONTACT_EMAIL || "stephen@tacticalreset.nl",
@@ -142,5 +160,5 @@ module.exports = {
   redis, nieuwToken, nieuwId, geldigToken, klantOpId, klantOpToken, bewaarKlant, STANDAARD_PAKLIJST,
   vandaag, geldigeDatum, datumLang, datumKort, fase,
   WACHTWOORD, gelijk, maakSessie, ingelogd, SESSIE_COOKIE, SESSIE_UREN, zelfdeSite, ip,
-  esc, tekst, leesBody, priveHeaders, CONTACT,
+  esc, tekst, leesBody, priveHeaders, CONTACT, VLUCHT_VELDEN, schoneVlucht, vluchtCompleet,
 };

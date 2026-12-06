@@ -79,6 +79,22 @@ Privacy: links zijn 192-bits willekeurige codes (niet te raden), de pagina's heb
 en de opslag staat in de EU. Verwijder een klant in /beheer zodra de nazorg klaar is; de factuur bewaar je
 voor je administratie in je eigen boekhouding. Lekt een link uit, maak dan in /beheer een nieuwe link.
 
+## Backups van de klantpagina's
+
+Elke nacht (rond 03:17) haalt GitHub een **versleutelde** backup op van alle klantgegevens: klanten, geheime links, eigen factuur-PDF's en factuurnummers. De backup blijft **30 dagen** bewaard bij de workflow *Dagelijkse backup* (tabblad Actions op GitHub). Mislukt een backup, dan krijg je een e-mail van GitHub.
+
+**Eenmalig instellen**
+1. Maak in je wachtwoordmanager een willekeurige sleutel van minimaal 24 tekens en bewaar hem daar als "Tactical Reset backupsleutel". Zonder deze sleutel is geen enkele backup te openen.
+2. Vercel → Settings → Environment Variables: voeg `BACKUP_SLEUTEL` toe met die sleutel, en klik op Redeploy.
+3. GitHub → Settings → Secrets and variables → Actions → New repository secret: `BACKUP_SLEUTEL`, dezelfde sleutel.
+4. GitHub → Actions → Dagelijkse backup → Run workflow, om te testen.
+
+**Zelf een backup downloaden**: /beheer → onderaan Backups → Download backup.
+
+**Terugzetten**: download op GitHub de backup van de gewenste dag (Actions → Dagelijkse backup → kies de run → Artifacts; je krijgt een .zip, pak die uit). Ga naar /beheer → Backups → kies het .json-bestand, typ TERUGZETTEN en klik op Backup terugzetten. Alle huidige klantgegevens worden dan vervangen; vooraf downloadt de pagina automatisch een backup van de huidige stand.
+
+De backups zijn versleuteld met AES-256. Ook al is deze repository openbaar, zonder de sleutel is de inhoud onleesbaar. Wissel je de sleutel, dan zijn oudere backups alleen nog te openen met de oude sleutel.
+
 ## Advertentie-pixels (Meta en LinkedIn) en cookiebanner
 De Meta Pixel en de LinkedIn Insight Tag staan in `js/consent.js`. Ze laden pas nadat een bezoeker op **Accepteren** klikt.
 1. Vul bovenaan `js/consent.js` je nummers in: `META_PIXEL_ID` (Meta Events Manager) en `LINKEDIN_PARTNER_ID` (LinkedIn Campaign Manager → Insight Tag).

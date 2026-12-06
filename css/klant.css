@@ -75,10 +75,45 @@ input[type=checkbox] { width:1.2rem; height:1.2rem; accent-color:var(--gold); pa
 .kp-sessies .is-klaar .kp-nr, .kp-sessies .is-klaar strong { color:var(--muted); }
 
 .kp-contact p:last-child { margin-bottom:0; }
-.kp-nood { margin-top:1.2rem; padding:1rem 1.1rem; border-left:2px solid var(--gold); background:var(--ink-2); }
 .kp-link { font-size:1.05rem; }
 
 .kp-voet { border-top:1px solid var(--line); padding:1.6rem 0 2.4rem; font-size:.85rem; color:var(--muted); }
 .kp-voet a { color:var(--muted); }
 
 @media (max-width: 30rem) { .kp-data div { grid-template-columns:1fr; gap:.1rem; } }
+.kp-vlucht fieldset { border:0; margin:0; padding:0; display:grid; grid-template-columns:1.1fr 1.2fr .9fr; gap:.7rem; }
+.kp-vlucht legend { padding:0 0 .5rem; font:700 .85rem/1.2 var(--ff-d); letter-spacing:.14em; text-transform:uppercase; color:#fff; }
+.kp-vlucht fieldset + fieldset { margin-top:.6rem; }
+.kp-wijzig { margin-top:.5rem; }
+.kp-wijzig summary { cursor:pointer; color:var(--gold); font-size:.95rem; }
+.kp-wijzig[open] summary { margin-bottom:.8rem; }
+@media (max-width: 30rem) { .kp-vlucht fieldset { grid-template-columns:1fr 1fr; } .kp-vlucht fieldset label:first-of-type { grid-column:1 / -1; } }
+.kp-invullen { margin-top:.9rem; }
+.kp-invullen > summary { list-style:none; min-height:2.6rem; font-size:.9rem; }
+.kp-invullen > summary::-webkit-details-marker { display:none; }
+.kp-invullen[open] > summary { display:none; }
+.kp-gegevens .kp-velden { display:grid; grid-template-columns:1fr 1fr; gap:.7rem; }
+.kp-gegevens .kp-breed { grid-column:1 / -1; }
+.kp-gegevens small { font:400 .75rem/1 var(--ff-b); letter-spacing:0; text-transform:none; color:var(--muted); }
+.kp-keuze { display:flex; gap:.5rem; flex-wrap:wrap; }
+.kp-keuze label { cursor:pointer; }
+.kp-keuze input { position:absolute; opacity:0; width:1px; height:1px; }
+.kp-keuze span { display:inline-block; padding:.6rem 1rem; border:1px solid var(--line-s); font:700 .85rem/1 var(--ff-d); letter-spacing:.12em; text-transform:uppercase; color:var(--muted); }
+.kp-keuze input:checked + span { border-color:var(--gold); color:var(--ink); background:var(--gold); }
+.kp-keuze input:focus-visible + span { outline:2px solid var(--gold); outline-offset:2px; }
+@media (max-width: 30rem) { .kp-gegevens .kp-velden { grid-template-columns:1fr; } }
+.kp-betalen { margin-top:1.4rem; padding:1.1rem 1.2rem; background:var(--ink-2); border-left:2px solid var(--gold); }
+.kp-betalen__kop { margin:0 0 .8rem; font:700 .85rem/1.2 var(--ff-d); letter-spacing:.16em; text-transform:uppercase; color:#fff; }
+.kp-betalen > .kp-knop { margin-bottom:.4rem; }
+.kp-bank { margin:0; display:grid; gap:.55rem; }
+.kp-bank div { display:grid; grid-template-columns:7rem 1fr; gap:.8rem; align-items:center; }
+.kp-bank dt { color:var(--muted); font-size:.95rem; }
+.kp-bank dd { margin:0; display:flex; align-items:center; gap:.7rem; flex-wrap:wrap; color:#fff; font-weight:500; }
+.kp-kopieer { background:none; border:1px solid var(--line-s); color:var(--gold); font:700 .72rem/1 var(--ff-d); letter-spacing:.12em; text-transform:uppercase; padding:.4rem .55rem; cursor:pointer; border-radius:2px; }
+.kp-kopieer:hover { border-color:var(--gold); }
+@media (max-width: 30rem) { .kp-bank div { grid-template-columns:1fr; gap:.1rem; } }
+/* Kalender- en klokicoontjes in Sand */
+input[type=date]::-webkit-calendar-picker-indicator, input[type=time]::-webkit-calendar-picker-indicator {
+  cursor:pointer; opacity:1;
+  filter: invert(80%) sepia(17%) saturate(560%) hue-rotate(2deg) brightness(92%) contrast(88%);
+}

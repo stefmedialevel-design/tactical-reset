@@ -10,8 +10,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/klant.css?v=1">
-  <link rel="stylesheet" href="css/beheer.css?v=1">
+  <link rel="stylesheet" href="css/klant.css?v=5">
+  <link rel="stylesheet" href="css/beheer.css?v=6">
 </head>
 <body>
 <header class="kp-top"><div class="kp-wrap kp-wrap--breed">
@@ -41,6 +41,18 @@
     <p class="kp-melding" data-melding role="status"></p>
     <ul class="bh-lijst" data-lijst></ul>
     <p class="kp-klein">Verwijder een klant als de nazorg klaar is. Dan zijn alle gegevens en de link direct weg.</p>
+
+    <details class="bh-backup">
+      <summary>Backups</summary>
+      <p class="kp-klein">Elke nacht maakt GitHub automatisch een versleutelde backup van alle klanten, links, facturen en factuurnummers. Die blijft 30 dagen bewaard. Hier download je er direct een of zet je er een terug.</p>
+      <div class="bh-knoppen"><button class="kp-knop kp-knop--rand" type="button" data-backup>Download backup</button></div>
+      <h3>Backup terugzetten</h3>
+      <p class="kp-klein">Alle huidige klantgegevens worden vervangen door die uit de backup. Je krijgt eerst automatisch een backup van de huidige stand.</p>
+      <label>Backupbestand (.json)<input type="file" accept=".json,application/json" data-terugbestand></label>
+      <label>Typ TERUGZETTEN om te bevestigen<input type="text" autocomplete="off" data-terugbevestig></label>
+      <div class="bh-knoppen"><button class="kp-knop kp-knop--rand bh-rood" type="button" data-terugzetten>Backup terugzetten</button></div>
+      <p class="kp-melding" data-backupmelding role="status"></p>
+    </details>
   </section>
 
   <!-- Klant bewerken -->
@@ -74,30 +86,54 @@
           <label class="kp-veld">Vertrek<input name="vertrek" type="date"></label>
           <label class="kp-veld">Terugbrengen (tijd)<input name="terugtijd" type="time"></label>
         </div>
+        <p class="kp-klein" style="margin:0">Vluchten vult de klant zelf in op zijn pagina. Hier zie je ze en kun je ze aanpassen.</p>
         <div class="bh-rij3">
-          <label class="kp-veld">Heenvlucht<input name="vlucht.heen" maxlength="80" placeholder="Vult de klant zelf in"></label>
-          <label class="kp-veld">Terugvlucht<input name="vlucht.terug" maxlength="80"></label>
+          <label class="kp-veld">Heenvlucht<input name="vlucht.heenNr" maxlength="12" placeholder="Vluchtnummer"></label>
+          <label class="kp-veld">Datum heen<input name="vlucht.heenDatum" type="date"></label>
+          <label class="kp-veld">Landt om<input name="vlucht.heenTijd" type="time"></label>
+          <label class="kp-veld">Terugvlucht<input name="vlucht.terugNr" maxlength="12" placeholder="Vluchtnummer"></label>
+          <label class="kp-veld">Datum terug<input name="vlucht.terugDatum" type="date"></label>
+          <label class="kp-veld">Vertrekt om<input name="vlucht.terugTijd" type="time"></label>
         </div>
         <p class="kp-klein">Na de vertrekdatum wordt de pagina vanzelf een nazorgpagina.</p>
       </fieldset>
 
       <fieldset><legend>Factuur</legend>
+        <p class="kp-klein" style="margin:0">De klant vult zijn factuurgegevens zelf in op zijn pagina. Daarna krijgt de factuur vanzelf een nummer en datum, en kan de klant hem als PDF downloaden. Jij kunt alles hier aanvullen of aanpassen.</p>
+        <p class="bh-status" data-factuurstatus></p>
         <div class="bh-rij3">
-          <label class="kp-veld">Factuurnummer<input name="factuur.nummer" maxlength="40"></label>
-          <label class="kp-veld">Bedrag<input name="factuur.bedrag" maxlength="20" placeholder="6.594,50"></label>
-          <label class="kp-veld">Betalen vóór<input name="factuur.vervaldatum" type="date"></label>
+          <label class="kp-veld">Factuurnummer<input name="factuur.nummer" maxlength="40" placeholder="Automatisch"></label>
+          <label class="kp-veld">Factuurdatum<input name="factuur.datum" type="date"></label>
+          <label class="kp-veld">Vervaldatum (leeg = +14 dagen)<input name="factuur.vervaldatum" type="date"></label>
+          <label class="kp-veld">Prijs ex btw<input name="factuur.prijs" maxlength="20" placeholder="5.450,00" inputmode="decimal"></label>
+          <label class="kp-veld">Btw<select name="factuur.btwPct"><option value="21">21%</option><option value="9">9%</option><option value="0">0% / verlegd</option></select></label>
+          <label class="kp-veld">Of: totaal incl. btw<input data-totaal inputmode="decimal" placeholder="6.594,50"></label>
         </div>
+        <div class="bh-rij3">
+          <label class="kp-veld">Op naam van<select name="factuur.soort"><option value="bedrijf">Bedrijf</option><option value="particulier">Particulier</option></select></label>
+          <label class="kp-veld">Bedrijfsnaam klant<input name="factuur.bedrijf" maxlength="120"></label>
+          <label class="kp-veld">T.a.v.<input name="factuur.tav" maxlength="120" placeholder="Voor- en achternaam"></label>
+          <label class="kp-veld">Straat en huisnummer<input name="factuur.straat" maxlength="120"></label>
+          <label class="kp-veld">Postcode en plaats<input name="factuur.postcode" maxlength="120"></label>
+          <label class="kp-veld">Land<input name="factuur.land" maxlength="60" placeholder="Nederland"></label>
+          <label class="kp-veld">KvK-nummer klant<input name="factuur.kvk" maxlength="20"></label>
+          <label class="kp-veld">Btw-nummer klant<input name="factuur.btwnr" maxlength="30"></label>
+          <label class="kp-veld">Referentie klant (optioneel)<input name="factuur.referentie" maxlength="60"></label>
+        </div>
+        <label class="kp-veld">Betaallink (optioneel, bijv. Tikkie of betaalverzoek van je bank)<input name="factuur.betaallink" type="url" placeholder="https://tikkie.me/..."></label>
         <label class="bh-vink"><input type="checkbox" name="factuur.betaald"> Betaald</label>
         <div class="bh-pdf">
-          <span data-pdfnaam>Nog geen PDF</span>
-          <label class="kp-knop kp-knop--rand">PDF kiezen<input type="file" accept="application/pdf" data-pdf hidden></label>
-          <button class="bh-tekstknop" type="button" data-pdfweg hidden>Verwijderen</button>
+          <a class="kp-knop kp-knop--rand" data-factuurbekijk href="#" target="_blank" rel="noopener noreferrer">Bekijk factuur (PDF)</a>
+          <span data-pdfnaam></span>
+          <label class="bh-tekstknop">Eigen PDF uploaden in plaats daarvan<input type="file" accept="application/pdf" data-pdf hidden></label>
+          <button class="bh-tekstknop" type="button" data-pdfweg hidden>Eigen PDF verwijderen</button>
         </div>
       </fieldset>
 
       <fieldset><legend>Intakevragenlijst</legend>
-        <label class="kp-veld">Link naar de vragenlijst<input name="intake.link" type="url" placeholder="https://..."></label>
-        <label class="bh-vink"><input type="checkbox" name="intake.ingevuld"> Ingevuld</label>
+        <p class="kp-klein" style="margin:0">Heb je een online vragenlijst voor de intake, bijvoorbeeld een Google Formulier of Typeform? Plak de link hier. De klant ziet dan de taak "Intakevragenlijst invullen" met een knop. Vink "Ingevuld" aan zodra je de antwoorden hebt. Laat je het leeg, dan verschijnt deze taak niet.</p>
+        <label class="kp-veld">Link naar je online vragenlijst (optioneel)<input name="intake.link" type="url" placeholder="https://forms.gle/..."></label>
+        <label class="bh-vink"><input type="checkbox" name="intake.ingevuld"> De klant heeft de vragenlijst ingevuld</label>
       </fieldset>
 
       <fieldset><legend>Paklijst</legend>
@@ -122,6 +158,6 @@
     </div>
   </section>
 </main>
-<script src="js/beheer.js?v=1" defer></script>
+<script src="js/beheer.js?v=6" defer></script>
 </body>
 </html>

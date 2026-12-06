@@ -14,25 +14,53 @@
     });
   }
 
-  var form = document.querySelector("[data-vlucht]");
-  if (form) {
+  // Betaalgegevens kopiëren
+  document.querySelectorAll("[data-kopieer]").forEach(function (knop) {
+    knop.addEventListener("click", function () {
+      var klaar = function () { var oud = knop.textContent; knop.textContent = "Gekopieerd"; setTimeout(function () { knop.textContent = oud; }, 1500); };
+      if (navigator.clipboard) navigator.clipboard.writeText(knop.getAttribute("data-kopieer")).then(klaar, function () {});
+    });
+  });
+
+  // Factuur op bedrijf of op eigen naam: alleen de velden tonen die nodig zijn.
+  document.querySelectorAll("[data-factuurform]").forEach(function (form) {
+    function wissel() {
+      var soort = form.querySelector("input[name=soort]:checked").value;
+      form.querySelectorAll("[data-alleen]").forEach(function (el) { el.hidden = el.getAttribute("data-alleen") !== soort; });
+      form.bedrijf.required = soort === "bedrijf";
+      form.tav.required = soort === "particulier";
+    }
+    form.querySelectorAll("input[name=soort]").forEach(function (r) { r.addEventListener("change", wissel); });
+    wissel();
+  });
+
+  document.querySelectorAll("[data-vlucht]").forEach(function (form) {
     form.addEventListener("submit", function (e) {
       e.preventDefault();
       var melding = form.querySelector("[data-melding]");
-      var knop = form.querySelector("button");
+      var knop = form.querySelector("button[type=submit], button:not([type])");
+      var klaar = function (tekst) { knop.disabled = false; melding.textContent = tekst; };
       knop.disabled = true;
-      melding.textContent = "";
+      melding.textContent = "Even geduld...";
+      var stop = window.AbortController ? new AbortController() : null;
+      var wekker = setTimeout(function () { if (stop) stop.abort(); }, 15000);
+      var data = {};
+      new FormData(form).forEach(function (w, k) { data[k] = w; });
       fetch(location.pathname, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ heen: form.heen.value, terug: form.terug.value }),
+        body: JSON.stringify(data),
+        signal: stop ? stop.signal : undefined,
       }).then(function (r) {
-        if (!r.ok) throw new Error();
-        location.reload();
+        return r.json().catch(function () { return {}; }).then(function (d) {
+          clearTimeout(wekker);
+          if (r.ok && d.ok) { melding.textContent = "Opgeslagen."; location.reload(); return; }
+          klaar(d.fout || "Dat lukte niet. Probeer het opnieuw of mail het me.");
+        });
       }).catch(function () {
-        knop.disabled = false;
-        melding.textContent = "Dat lukte niet. Probeer het opnieuw of mail het me.";
+        clearTimeout(wekker);
+        klaar("Geen verbinding of het duurde te lang. Probeer het opnieuw.");
       });
     });
-  }
+  });
 })();

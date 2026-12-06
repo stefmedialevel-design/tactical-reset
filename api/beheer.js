@@ -4,6 +4,8 @@
   Na het inloggen staat er 12 uur een beveiligde cookie (HttpOnly, Secure, SameSite=Strict).
 */
 const K = require("./_lib/kern");
+const F = require("./_lib/factuur");
+const B = require("./_lib/backup");
 
 const MAX_PDF = 3 * 1024 * 1024; // 3 MB
 
@@ -40,17 +42,17 @@ module.exports = async function handler(req, res) {
         const klanten = (await Promise.all(ids.map(K.klantOpId))).filter(Boolean);
         klanten.forEach((k) => (k.fase = K.fase(k)));
         klanten.sort((a, c) => String(c.aankomst || "9").localeCompare(String(a.aankomst || "9")));
-        return res.status(200).json({ klanten, paklijst: K.STANDAARD_PAKLIJST });
+        const jaar = K.vandaag().slice(0, 4);
+        const volgendNummer = F.volgendNummer(klanten, jaar, await F.teller(K, jaar));
+        return res.status(200).json({ klanten, paklijst: K.STANDAARD_PAKLIJST, volgendNummer, prijs: F.PRIJS_STANDAARD });
       }
       case "opslaan": {
         const inv = b.klant || {};
         let k = inv.id ? await K.klantOpId(inv.id) : null;
         if (inv.id && !k) return res.status(404).json({ fout: "Klant niet gevonden." });
-        if (!k) {
-          k = { id: K.nieuwId(), token: K.nieuwToken(), aangemaakt: new Date().toISOString() };
-          await K.redis("SET", `link:${k.token}`, k.id);
-          await K.redis("SADD", "klanten", k.id);
-        }
+        if (!K.tekst(inv.voornaam, 60)) return res.status(400).json({ fout: "Vul een voornaam in." });
+        const nieuw = !k;
+        if (!k) k = { id: K.nieuwId(), token: K.nieuwToken(), aangemaakt: new Date().toISOString() };
         const d = (v) => (K.geldigeDatum(v) ? v : "");
         const t = (v) => (/^\d{2}:\d{2}$/.test(v || "") ? v : "");
         Object.assign(k, {
@@ -67,12 +69,37 @@ module.exports = async function handler(req, res) {
           sessies: [0, 1, 2].map((i) => ({ datum: d(inv.sessies?.[i]?.datum), tijd: t(inv.sessies?.[i]?.tijd), waar: K.tekst(inv.sessies?.[i]?.waar, 120) })),
         });
         const f = inv.factuur || {};
-        k.factuur = { ...(k.factuur || {}), nummer: K.tekst(f.nummer, 40), bedrag: K.tekst(f.bedrag, 20), vervaldatum: d(f.vervaldatum), betaald: !!f.betaald };
+        // Factuurgegevens van de klant: alleen overschrijven als Stephen ze in het formulier heeft aangepast,
+        // zodat gegevens die de klant intussen zelf heeft ingevuld niet verloren gaan.
+        const oud = inv.gegevensOrigineel || {};
+        const aangepast = ["soort", ...Object.keys(F.KLANT_VELDEN)].some((v) => (f[v] || "") !== (oud[v] || ""));
+        const gegevens = aangepast ? { ...F.schoneGegevens(f, K), door: "stephen" } : {};
+        k.factuur = {
+          ...(k.factuur || {}),
+          ...gegevens,
+          // Een eenmaal uitgegeven nummer en datum worden nooit leeggemaakt.
+          nummer: K.tekst(f.nummer, 40) || k.factuur?.nummer || "", datum: d(f.datum) || k.factuur?.datum || "", vervaldatum: d(f.vervaldatum), betaald: !!f.betaald,
+          betaallink: /^https:\/\/\S+$/.test(String(f.betaallink || "").trim()) ? K.tekst(f.betaallink, 500) : "",
+          prijs: K.tekst(f.prijs, 20), btwPct: [21, 9, 0].includes(Number(f.btwPct)) ? Number(f.btwPct) : 21,
+        };
+        // Hetzelfde factuurnummer mag maar bij één klant staan.
+        if (k.factuur.nummer) {
+          const ids = (await K.redis("SMEMBERS", "klanten")) || [];
+          const anderen = (await Promise.all(ids.filter((i) => i !== k.id).map(K.klantOpId))).filter(Boolean);
+          const dubbel = anderen.find((x) => x.factuur?.nummer === k.factuur.nummer);
+          if (dubbel) return res.status(409).json({ fout: `Factuurnummer ${k.factuur.nummer} staat al bij ${dubbel.voornaam || "een andere klant"}.` });
+        }
+        await F.geefUit(k, K);
+        await F.onthoudNummer(K, k.factuur.nummer);
         // Vlucht alleen overschrijven als Stephen hem in het formulier heeft aangepast,
         // zodat een vlucht die de klant intussen heeft doorgegeven niet verloren gaat.
         const v = inv.vlucht || {}, was = inv.vluchtOrigineel || {};
-        if (v.heen !== was.heen || v.terug !== was.terug) k.vlucht = { heen: K.tekst(v.heen, 80), terug: K.tekst(v.terug, 80), door: "stephen" };
+        if (K.VLUCHT_VELDEN.some((f) => (v[f] || "") !== (was[f] || ""))) k.vlucht = K.schoneVlucht(v, "stephen");
         await K.bewaarKlant(k);
+        if (nieuw) {
+          await K.redis("SET", `link:${k.token}`, k.id);
+          await K.redis("SADD", "klanten", k.id);
+        }
         return res.status(200).json({ ok: true, klant: k });
       }
       case "factuur": {
@@ -111,11 +138,22 @@ module.exports = async function handler(req, res) {
         await K.redis("SREM", "klanten", k.id);
         return res.status(200).json({ ok: true });
       }
+      case "backup": {
+        if (!B.ingesteld()) return res.status(503).json({ fout: "Stel eerst BACKUP_SLEUTEL in (minimaal 24 tekens) in Vercel en klik daarna op Redeploy." });
+        const dump = await B.maakDump(K);
+        return res.status(200).json({ ok: true, bestand: B.bestandsnaam(dump.gemaakt), inhoud: B.versleutel(dump), klanten: dump.sets.klanten.length });
+      }
+      case "terugzetten": {
+        if (b.bevestiging !== "TERUGZETTEN") return res.status(400).json({ fout: "Typ TERUGZETTEN om te bevestigen." });
+        const dump = B.ontsleutel(String(b.inhoud || ""));
+        const r = await B.zetTerug(K, dump);
+        return res.status(200).json({ ok: true, ...r });
+      }
       default:
         return res.status(400).json({ fout: "Onbekende actie." });
     }
   } catch (e) {
     console.error(e);
-    return res.status(500).json({ fout: String(e.message || e).startsWith("Opslag") ? e.message : "Er ging iets mis." });
+    return res.status(500).json({ fout: /^(Opslag|Backup)/.test(String(e.message || e)) ? e.message : "Er ging iets mis." });
   }
 };
