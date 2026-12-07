@@ -7,6 +7,7 @@
   var standaardPak = "", volgendNummer = "";
 
   function toon(naam) {
+    if (naam !== "statistieken") stopVerversen();
     schermen.forEach(function (s) { s.hidden = s.dataset.scherm !== naam; });
     $("[data-uitloggen]").hidden = naam === "inloggen";
     window.scrollTo(0, 0);
@@ -247,14 +248,36 @@
     return rijen;
   }
 
-  function laadStats() {
-    melding("statistieken", "Laden...");
+  // Live-teller en (bij "Vandaag") de cijfers vanzelf verversen zolang dit scherm open is
+  var liveTimer = null, statsTimer = null;
+  function stopVerversen() { clearInterval(liveTimer); clearInterval(statsTimer); liveTimer = statsTimer = null; }
+  function zichtbaar() { return document.visibilityState === "visible" && !$('[data-scherm="statistieken"]').hidden; }
+  function laadLive() {
+    api({ actie: "live" }).then(function (d) {
+      $("[data-livegetal]").textContent = d.nu;
+      $("[data-liveuitleg]").textContent = (d.nu === 1 ? "open pagina" : "open pagina's") + " in de laatste 5 minuten · bijgewerkt " +
+        new Date(d.tijd).toLocaleTimeString("nl-NL", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+      var ul = $("[data-livepaginas]"); ul.innerHTML = "";
+      Object.keys(d.perPagina).sort(function (a, b) { return d.perPagina[b] - d.perPagina[a]; }).forEach(function (p) {
+        ul.appendChild(el("li", null, (PAGINA[p] || p) + ": " + d.perPagina[p]));
+      });
+      $("[data-live]").classList.toggle("is-actief", d.nu > 0);
+    }).catch(function () { /* volgende keer opnieuw */ });
+  }
+  document.addEventListener("visibilitychange", function () { if (zichtbaar()) { laadLive(); if (periode === 1) laadStats(true); } });
+
+  function laadStats(stil) {
+    if (!stil) melding("statistieken", "Laden...");
     toon("statistieken");
+    if (!liveTimer) { laadLive(); liveTimer = setInterval(function () { if (zichtbaar()) laadLive(); }, 15000); }
+    clearInterval(statsTimer); statsTimer = null;
+    if (periode === 1) statsTimer = setInterval(function () { if (zichtbaar()) laadStats(true); }, 60000);
     document.querySelectorAll("[data-periode]").forEach(function (k) { k.setAttribute("aria-pressed", String(Number(k.dataset.periode) === periode)); });
-    api({ actie: "statistieken", dagen: periode }).then(function (d) { melding("statistieken", ""); tekenStats(d); })
+    var y = window.scrollY;
+    api({ actie: "statistieken", dagen: periode }).then(function (d) { melding("statistieken", ""); tekenStats(d); if (stil) window.scrollTo(0, y); })
       .catch(function (err) { melding("statistieken", err.message); });
   }
-  $("[data-naarstats]").addEventListener("click", laadStats);
+  $("[data-naarstats]").addEventListener("click", function () { laadStats(); });
   document.querySelectorAll("[data-periode]").forEach(function (k) {
     k.addEventListener("click", function () { periode = Number(k.dataset.periode); laadStats(); });
   });
@@ -265,7 +288,7 @@
     var bezoeken = t.bezoek || 0, pv = t.pv || 0, verstuurd = t["form|verstuurd"] || 0;
 
     if (!pv) {
-      doos.appendChild(el("p", "bh-status", "Nog geen metingen in deze periode. De tellers starten zodra de nieuwe versie van de website live staat."));
+      doos.appendChild(el("p", "bh-status", d.dagen === 1 ? "Vandaag nog geen bezoeken gemeten." : "Nog geen metingen in deze periode."));
       return;
     }
 
@@ -283,8 +306,11 @@
     });
     doos.appendChild(tegels);
 
-    /* Per dag */
-    var b = blok("Bezoeken per dag", "Elke balk is een dag. Houd je muis op een balk voor de cijfers van die dag.");
+    /* Per dag, of bij "Vandaag" per uur */
+    var b;
+    if (d.perUur) { b = tekenUren(d); doos.appendChild(b); }
+    else {
+    b = blok("Bezoeken per dag", "Elke balk is een dag. Houd je muis op een balk voor de cijfers van die dag.");
     var grafiek = el("div", "st-dagen");
     var maxDag = Math.max.apply(null, d.perDag.map(function (x) { return x.bezoek; })) || 1;
     d.perDag.forEach(function (x) {
@@ -307,6 +333,7 @@
     b.appendChild(as);
     if (verstuurd) b.appendChild(el("p", "kp-klein st-uitlegtekst", "Een gouden stip boven een dag = op die dag is er een aanmelding verstuurd."));
     doos.appendChild(b);
+    }
 
     /* Aanmeldformulier: waar haken mensen af? */
     b = blok("Aanmeldformulier: waar haken mensen af?", "Elke regel laat zien hoeveel mensen die stap haalden. Het percentage is ten opzichte van de regel erboven. Een grote daling wijst op de plek waar mensen afhaken.");
@@ -394,6 +421,28 @@
     });
     b.appendChild(balken(gesorteerd(kliks, function (k) { return k; }, 15), 0, "Nog geen klikken gemeten."));
     doos.appendChild(b);
+  }
+
+  // Vandaag: 24 balken, één per uur (Nederlandse tijd); toekomstige uren blijven leeg
+  function tekenUren(d) {
+    var b = blok("Bezoeken per uur, vandaag", "Elke balk is een uur. Houd je muis op een balk voor de cijfers. Deze cijfers verversen elke minuut vanzelf.");
+    var grafiek = el("div", "st-dagen st-uren");
+    var max = Math.max.apply(null, d.perUur.map(function (x) { return x.bezoek; })) || 1;
+    d.perUur.forEach(function (x) {
+      var kolom = el("span", "st-dag" + (x.uur > d.nuUur ? " st-dag--later" : "") + (x.uur === d.nuUur ? " st-dag--nu" : ""));
+      var balk = el("span", "st-dag__balk");
+      balk.style.height = (x.bezoek ? Math.max(3, (x.bezoek / max) * 100) : 0) + "%";
+      kolom.title = x.uur + ":00 tot " + x.uur + ":59: " + x.bezoek + " bezoeken, " + x.pv + " paginaweergaven";
+      kolom.tabIndex = 0;
+      kolom.setAttribute("aria-label", kolom.title);
+      kolom.appendChild(balk);
+      grafiek.appendChild(kolom);
+    });
+    b.appendChild(grafiek);
+    var as = el("div", "st-as");
+    ["00:00", "06:00", "12:00", "18:00", "23:00"].forEach(function (t) { as.appendChild(el("span", null, t)); });
+    b.appendChild(as);
+    return b;
   }
 
   // Eigen bezoeken niet meetellen (alleen in deze browser)

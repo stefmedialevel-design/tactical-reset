@@ -105,6 +105,8 @@ Twee dingen meten samen hoe de site gebruikt wordt. Geen Google Analytics, geen 
 2. **Eigen anonieme tellers** (`js/meten.js` → `api/meten.js` → Upstash): of mensen het aanmeldformulier zien,
    beginnen, tot welke stap ze komen en versturen; scrolldiepte; tot welk onderdeel van de homepage ze lezen;
    op welke knoppen ze klikken en op welke pagina ze de site verlaten. Bekijken: **/beheer → Statistieken**.
+   Kies **Vandaag** voor bezoeken per uur; bovenaan staat **Nu op de site** (open pagina's in de laatste 5 minuten,
+   ververst elke 15 seconden).
    Werkt vanzelf met de Upstash-instellingen die er al zijn en telt alleen op de live site (niet op previews).
 
 Privacy: er worden alleen opgetelde aantallen per dag bewaard (400 dagen), geen IP-adressen, geen cookies,
