@@ -138,6 +138,28 @@ module.exports = async function handler(req, res) {
         await K.redis("SREM", "klanten", k.id);
         return res.status(200).json({ ok: true });
       }
+      case "statistieken": {
+        // Opgetelde tellers van de laatste N dagen (zie api/meten.js). Eén Upstash-opdracht per dag.
+        const n = [7, 30, 90, 365].includes(Number(b.dagen)) ? Number(b.dagen) : 30;
+        const eind = new Date(K.vandaag() + "T12:00:00Z");
+        const datums = Array.from({ length: n }, (_, i) => new Date(eind - (n - 1 - i) * 864e5).toISOString().slice(0, 10));
+        const rijen = await Promise.all(datums.map((d) => K.redis("HGETALL", `stat:${d}`)));
+        const totaal = {};
+        const perDag = datums.map((datum, i) => {
+          const r = rijen[i] || [];
+          const dag = { datum, pv: 0, bezoek: 0, aanmelding: 0 };
+          for (let j = 0; j + 1 < r.length; j += 2) {
+            const veld = r[j], waarde = Number(r[j + 1]) || 0;
+            if (veld.startsWith("_")) continue;
+            totaal[veld] = (totaal[veld] || 0) + waarde;
+            if (veld === "pv") dag.pv = waarde;
+            if (veld === "bezoek") dag.bezoek = waarde;
+            if (veld === "form|verstuurd") dag.aanmelding = waarde;
+          }
+          return dag;
+        });
+        return res.status(200).json({ ok: true, dagen: n, perDag, totaal });
+      }
       case "backup": {
         if (!B.ingesteld()) return res.status(503).json({ fout: "Stel eerst BACKUP_SLEUTEL in (minimaal 24 tekens) in Vercel en klik daarna op Redeploy." });
         const dump = await B.maakDump(K);

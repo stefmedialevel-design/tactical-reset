@@ -94,3 +94,20 @@ Elke nacht (rond 03:17) haalt GitHub een **versleutelde** backup op van alle kla
 **Terugzetten**: download op GitHub de backup van de gewenste dag (Actions → Dagelijkse backup → kies de run → Artifacts; je krijgt een .zip, pak die uit). Ga naar /beheer → Backups → kies het .json-bestand, typ TERUGZETTEN en klik op Backup terugzetten. Alle huidige klantgegevens worden dan vervangen; vooraf downloadt de pagina automatisch een backup van de huidige stand.
 
 De backups zijn versleuteld met AES-256. Ook al is deze repository openbaar, zonder de sleutel is de inhoud onleesbaar. Wissel je de sleutel, dan zijn oudere backups alleen nog te openen met de oude sleutel.
+
+## Statistieken (gratis, zonder cookies)
+
+Twee dingen meten samen hoe de site gebruikt wordt. Geen Google Analytics, geen Clarity, geen cookiebanner nodig.
+
+1. **Vercel Web Analytics**: aantal verschillende bezoekers, pagina's, herkomst, land en apparaat.
+   Gratis tot 50.000 paginaweergaven per maand, je ziet de laatste maand terug.
+   Aanzetten (eenmalig): Vercel → je project → **Analytics** → **Enable**. De code staat al in de pagina's.
+2. **Eigen anonieme tellers** (`js/meten.js` → `api/meten.js` → Upstash): of mensen het aanmeldformulier zien,
+   beginnen, tot welke stap ze komen en versturen; scrolldiepte; tot welk onderdeel van de homepage ze lezen;
+   op welke knoppen ze klikken en op welke pagina ze de site verlaten. Bekijken: **/beheer → Statistieken**.
+   Werkt vanzelf met de Upstash-instellingen die er al zijn en telt alleen op de live site (niet op previews).
+
+Privacy: er worden alleen opgetelde aantallen per dag bewaard (400 dagen), geen IP-adressen, geen cookies,
+niets in de browser van de bezoeker. Wat iemand in het formulier typt, wordt nooit gemeten.
+Eigen bezoeken uitsluiten: /beheer → Statistieken → "Hoe wordt er gemeten?" → vinkje aan (per browser).
+Campagnes meten: gebruik links als `https://tacticalreset.nl/?bron=flyer`.

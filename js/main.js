@@ -151,6 +151,10 @@ function sendConfirmation(form) {
   const status = document.getElementById("form-status");
   const nextHTML = next.innerHTML;
   let current = 0;
+  // Anonieme statistieken (js/meten.js): zien, beginnen, stappen, vastlopen en versturen
+  const meet = (soort, n) => { try { window.trMeten && window.trMeten(soort, n); } catch (e) { /* stil */ } };
+  if (hasIO) new IntersectionObserver(([e], o) => { if (e.isIntersecting) { meet("gezien"); o.disconnect(); } }, { threshold: 0.3 }).observe(card);
+  form.addEventListener("input", () => { meet("gestart"); meet("stap", 1); }, { once: true });
 
   form.querySelectorAll(".counter").forEach((c) => {
     const field = document.getElementById(c.dataset.for);
@@ -194,11 +198,12 @@ function sendConfirmation(form) {
     next.innerHTML = i === steps.length - 1 ? "Verstuur mijn aanmelding" : nextHTML;
     stepError.classList.remove("show");
     current = i;
+    if (i > 0) meet("stap", i + 1);
   };
 
   prev.addEventListener("click", () => { if (current > 0) { show(current - 1); scrollToCard(); } });
   next.addEventListener("click", async () => {
-    if (!validStep(current)) { stepError.classList.add("show"); return; }
+    if (!validStep(current)) { stepError.classList.add("show"); meet("vast", current + 1); return; }
     if (current < steps.length - 1) { show(current + 1); scrollToCard(); return; }
     await submit();
   });
@@ -212,12 +217,14 @@ function sendConfirmation(form) {
       const res = await fetch(FORM_ENDPOINT, { method: "POST", body: new FormData(form), headers: { Accept: "application/json" } });
       if (!res.ok) throw new Error(String(res.status));
       sendConfirmation(form);
+      meet("verstuurd");
       form.hidden = true;
       const done = document.getElementById("form-done");
       done.classList.add("show");
       done.focus({ preventScroll: true });
       scrollToCard();
     } catch (err) {
+      meet("fout");
       status.textContent = "Versturen is niet gelukt. Probeer het nog een keer, of mail direct naar stephen@tacticalreset.nl.";
       status.classList.add("err");
       next.disabled = false;
