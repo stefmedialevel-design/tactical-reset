@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/klant.css?v=5">
-  <link rel="stylesheet" href="css/beheer.css?v=7">
+  <link rel="stylesheet" href="css/beheer.css?v=8">
 </head>
 <body>
 <header class="kp-top"><div class="kp-wrap kp-wrap--breed">
@@ -64,6 +64,7 @@
     <div class="bh-kop st-kop">
       <div><p class="kp-eyebrow">Website</p><h1>Statistieken</h1></div>
       <div class="st-periode" role="group" aria-label="Periode">
+        <button type="button" data-periode="1">Vandaag</button>
         <button type="button" data-periode="7">7 dagen</button>
         <button type="button" data-periode="30" aria-pressed="true">30 dagen</button>
         <button type="button" data-periode="90">90 dagen</button>
@@ -71,6 +72,15 @@
       </div>
     </div>
     <p class="kp-melding" data-melding role="status"></p>
+    <div class="st-live" data-live aria-live="polite">
+      <span class="st-live__stip" aria-hidden="true"></span>
+      <div>
+        <span class="st-live__naam">Nu op de site</span>
+        <strong class="st-live__getal" data-livegetal>–</strong>
+        <span class="st-live__uitleg" data-liveuitleg>open pagina's in de laatste 5 minuten</span>
+      </div>
+      <ul class="st-live__paginas" data-livepaginas></ul>
+    </div>
     <div data-stats></div>
 
     <details class="bh-backup st-uitleg">
@@ -186,6 +196,6 @@
     </div>
   </section>
 </main>
-<script src="js/beheer.js?v=7" defer></script>
+<script src="js/beheer.js?v=8" defer></script>
 </body>
 </html>

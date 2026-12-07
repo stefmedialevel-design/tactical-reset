@@ -65,6 +65,10 @@ const TZ = "Europe/Madrid";
 function vandaag() {
   return new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 }
+// Uur van nu in Nederlandse/Spaanse tijd, als "00" t/m "23"
+function uurNu() {
+  return new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "2-digit", hourCycle: "h23" }).format(new Date()).slice(0, 2);
+}
 const geldigeDatum = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d || "");
 function datumLang(d) {
   if (!geldigeDatum(d)) return "";
@@ -158,7 +162,7 @@ const CONTACT = {
 
 module.exports = {
   redis, nieuwToken, nieuwId, geldigToken, klantOpId, klantOpToken, bewaarKlant, STANDAARD_PAKLIJST,
-  vandaag, geldigeDatum, datumLang, datumKort, fase,
+  vandaag, uurNu, geldigeDatum, datumLang, datumKort, fase,
   WACHTWOORD, gelijk, maakSessie, ingelogd, SESSIE_COOKIE, SESSIE_UREN, zelfdeSite, ip,
   esc, tekst, leesBody, priveHeaders, CONTACT, VLUCHT_VELDEN, schoneVlucht, vluchtCompleet,
 };
