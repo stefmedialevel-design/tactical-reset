@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/klant.css?v=5">
-  <link rel="stylesheet" href="css/beheer.css?v=6">
+  <link rel="stylesheet" href="css/beheer.css?v=7">
 </head>
 <body>
 <header class="kp-top"><div class="kp-wrap kp-wrap--breed">
@@ -36,7 +36,10 @@
   <section data-scherm="lijst" hidden>
     <div class="bh-kop">
       <div><p class="kp-eyebrow">Beheer</p><h1>Klanten</h1></div>
-      <button class="kp-knop" type="button" data-nieuw>Nieuwe klant</button>
+      <div class="bh-knoppen">
+        <button class="kp-knop kp-knop--rand" type="button" data-naarstats>Statistieken</button>
+        <button class="kp-knop" type="button" data-nieuw>Nieuwe klant</button>
+      </div>
     </div>
     <p class="kp-melding" data-melding role="status"></p>
     <ul class="bh-lijst" data-lijst></ul>
@@ -52,6 +55,31 @@
       <label>Typ TERUGZETTEN om te bevestigen<input type="text" autocomplete="off" data-terugbevestig></label>
       <div class="bh-knoppen"><button class="kp-knop kp-knop--rand bh-rood" type="button" data-terugzetten>Backup terugzetten</button></div>
       <p class="kp-melding" data-backupmelding role="status"></p>
+    </details>
+  </section>
+
+  <!-- Statistieken -->
+  <section data-scherm="statistieken" hidden>
+    <button class="bh-tekstknop" type="button" data-terug>&larr; Alle klanten</button>
+    <div class="bh-kop st-kop">
+      <div><p class="kp-eyebrow">Website</p><h1>Statistieken</h1></div>
+      <div class="st-periode" role="group" aria-label="Periode">
+        <button type="button" data-periode="7">7 dagen</button>
+        <button type="button" data-periode="30" aria-pressed="true">30 dagen</button>
+        <button type="button" data-periode="90">90 dagen</button>
+        <button type="button" data-periode="365">1 jaar</button>
+      </div>
+    </div>
+    <p class="kp-melding" data-melding role="status"></p>
+    <div data-stats></div>
+
+    <details class="bh-backup st-uitleg">
+      <summary>Hoe wordt er gemeten?</summary>
+      <p class="kp-klein">Alles is anoniem en zonder cookies. De website telt alleen aantallen per dag: welke pagina's bekeken worden, waar bezoekers vandaan komen, hoe ver ze scrollen, op welke knoppen ze klikken en tot welke stap ze het aanmeldformulier invullen. Wat iemand in het formulier typt, wordt nooit gemeten. Er worden geen IP-adressen bewaard en tellers verdwijnen na 400 dagen.</p>
+      <p class="kp-klein">Een <strong>bezoek</strong> is iemand die van buiten op de site binnenkomt. Hoeveel <strong>verschillende mensen</strong> dat waren, zie je in Vercel: open je project en klik op <strong>Analytics</strong>.</p>
+      <p class="kp-klein">Tip: zet in je links een bron, bijvoorbeeld <code>tacticalreset.nl/?bron=flyer</code> of <code>?bron=linkedin-post</code>. Dan zie je onder "Campagnes" hoeveel bezoeken die link opleverde.</p>
+      <label class="bh-vink"><input type="checkbox" data-nietmeten> Mijn eigen bezoeken op dit apparaat niet meetellen</label>
+      <p class="kp-klein">Zet dit aan op elke telefoon en computer die je zelf gebruikt (één keer per browser).</p>
     </details>
   </section>
 
@@ -158,6 +186,6 @@
     </div>
   </section>
 </main>
-<script src="js/beheer.js?v=6" defer></script>
+<script src="js/beheer.js?v=7" defer></script>
 </body>
 </html>

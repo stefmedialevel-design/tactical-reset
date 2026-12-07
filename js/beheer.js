@@ -65,7 +65,7 @@
     }).catch(function (err) { melding("lijst", err.message); });
   }
   $("[data-nieuw]").addEventListener("click", function () { open(null); });
-  $("[data-terug]").addEventListener("click", laadLijst);
+  document.querySelectorAll("[data-terug]").forEach(function (k) { k.addEventListener("click", laadLijst); });
 
   function kopieer(tekst, knop) {
     navigator.clipboard.writeText(tekst).then(function () {
@@ -193,6 +193,214 @@
   $("[data-verwijder]").addEventListener("click", function () {
     if (!confirm("Klant " + huidig.voornaam + " en alle gegevens definitief verwijderen?")) return;
     api({ actie: "verwijderen", id: huidig.id }).then(laadLijst).catch(function (err) { melding("klant", err.message); });
+  });
+
+  /* ---------- Statistieken (zie api/meten.js) ---------- */
+  var periode = 30;
+  var PAGINA = { "/": "Homepage", "/aanmelden": "Aanmeldpagina", "/privacy": "Privacyverklaring", "/overig": "Overige pagina's" };
+  var SECTIE = { top: "Bovenaan (eerste scherm)", interventie: "Je bent succesvol. Maar ben je nog in control?", programma: "Het programma: 7 dagen", selectie: "Selectie: niet voor iedereen", begeleiding: "Begeleiding (Stephen)", traject: "Het traject", investering: "Investering (prijs)", aanmelden: "Klaar om de knop om te zetten?", faq: "Veelgestelde vragen", formulier: "Het formulier" };
+  var VOLGORDE = ["top", "interventie", "programma", "selectie", "begeleiding", "traject", "investering", "aanmelden", "faq"];
+  var BRON = { direct: "Direct (adres getypt, bladwijzer, QR-code of app)", google: "Google", linkedin: "LinkedIn", instagram: "Instagram", facebook: "Facebook", x: "X (Twitter)", gmail: "Gmail", outlook: "Outlook", bing: "Bing", duckduckgo: "DuckDuckGo", chatgpt: "ChatGPT" };
+  var DOEL = { aanmelden: "Aanmelden-knop", mail: "E-mailadres", bellen: "Telefoonnummer", whatsapp: "WhatsApp", linkedin: "LinkedIn", instagram: "Instagram", privacy: "Privacyverklaring", extern: "Link naar andere site", intern: "Link binnen de site" };
+  var PLEK = { hero: "bovenaan", menu: "in het menu", sticky: "in de zwevende knop (mobiel)", footer: "onderaan in de footer", slot: "in het slotblok", pagina: "op de pagina" };
+  var LAND = { NL: "Nederland", BE: "België", DE: "Duitsland", ES: "Spanje", GB: "Verenigd Koninkrijk", US: "Verenigde Staten", FR: "Frankrijk", "??": "Onbekend" };
+
+  function el(tag, cls, tekst) { var e = document.createElement(tag); if (cls) e.className = cls; if (tekst != null) e.textContent = tekst; return e; }
+  var getalNL = function (n) { return Number(n || 0).toLocaleString("nl-NL"); };
+  var procent = function (a, b) { return b ? Math.round((a / b) * 100) + "%" : "–"; };
+
+  // Blok met titel, uitleg en inhoud
+  function blok(titel, uitleg) {
+    var b = el("section", "st-blok");
+    b.appendChild(el("h2", null, titel));
+    if (uitleg) b.appendChild(el("p", "kp-klein st-uitlegtekst", uitleg));
+    return b;
+  }
+  // Lijst met horizontale balken: [{label, waarde, extra}]
+  function balken(rijen, max, leegTekst) {
+    var ul = el("ul", "st-balken");
+    if (!rijen.length) { ul.appendChild(el("li", "kp-sub", leegTekst || "Nog geen gegevens.")); return ul; }
+    max = max || Math.max.apply(null, rijen.map(function (r) { return r.waarde; })) || 1;
+    rijen.forEach(function (r) {
+      var li = el("li");
+      li.appendChild(el("span", "st-label", r.label));
+      var spoor = el("span", "st-spoor"), vul = el("span", "st-vul");
+      vul.style.width = Math.max(r.waarde ? 1.5 : 0, (r.waarde / max) * 100) + "%";
+      spoor.appendChild(vul); li.appendChild(spoor);
+      li.appendChild(el("span", "st-getal", getalNL(r.waarde) + (r.extra ? "  ·  " + r.extra : "")));
+      ul.appendChild(li);
+    });
+    return ul;
+  }
+  // Alle tellers die met een voorvoegsel beginnen, als {rest: aantal}
+  function groep(t, voor) {
+    var uit = {};
+    Object.keys(t).forEach(function (k) { if (k.indexOf(voor) === 0) uit[k.slice(voor.length)] = t[k]; });
+    return uit;
+  }
+  function gesorteerd(obj, naam, maxRijen) {
+    var rijen = Object.keys(obj).map(function (k) { return { label: naam(k), waarde: obj[k] }; }).sort(function (a, b) { return b.waarde - a.waarde; });
+    if (maxRijen && rijen.length > maxRijen) {
+      var rest = rijen.slice(maxRijen).reduce(function (s, r) { return s + r.waarde; }, 0);
+      rijen = rijen.slice(0, maxRijen).concat([{ label: "Overige", waarde: rest }]);
+    }
+    return rijen;
+  }
+
+  function laadStats() {
+    melding("statistieken", "Laden...");
+    toon("statistieken");
+    document.querySelectorAll("[data-periode]").forEach(function (k) { k.setAttribute("aria-pressed", String(Number(k.dataset.periode) === periode)); });
+    api({ actie: "statistieken", dagen: periode }).then(function (d) { melding("statistieken", ""); tekenStats(d); })
+      .catch(function (err) { melding("statistieken", err.message); });
+  }
+  $("[data-naarstats]").addEventListener("click", laadStats);
+  document.querySelectorAll("[data-periode]").forEach(function (k) {
+    k.addEventListener("click", function () { periode = Number(k.dataset.periode); laadStats(); });
+  });
+
+  function tekenStats(d) {
+    var t = d.totaal, doos = $("[data-stats]");
+    doos.innerHTML = "";
+    var bezoeken = t.bezoek || 0, pv = t.pv || 0, verstuurd = t["form|verstuurd"] || 0;
+
+    if (!pv) {
+      doos.appendChild(el("p", "bh-status", "Nog geen metingen in deze periode. De tellers starten zodra de nieuwe versie van de website live staat."));
+      return;
+    }
+
+    /* Kerncijfers */
+    var tegels = el("div", "st-tegels");
+    [["Bezoeken", getalNL(bezoeken), "keer binnengekomen op de site"],
+     ["Paginaweergaven", getalNL(pv), "pagina's bekeken"],
+     ["Aanmeldingen", getalNL(verstuurd), "formulieren verstuurd"],
+     ["Conversie", procent(verstuurd, bezoeken), "van de bezoeken leidt tot een aanmelding"]].forEach(function (x) {
+      var tg = el("div", "st-tegel");
+      tg.appendChild(el("span", "st-tegel__naam", x[0]));
+      tg.appendChild(el("strong", "st-tegel__getal", x[1]));
+      tg.appendChild(el("span", "st-tegel__uitleg", x[2]));
+      tegels.appendChild(tg);
+    });
+    doos.appendChild(tegels);
+
+    /* Per dag */
+    var b = blok("Bezoeken per dag", "Elke balk is een dag. Houd je muis op een balk voor de cijfers van die dag.");
+    var grafiek = el("div", "st-dagen");
+    var maxDag = Math.max.apply(null, d.perDag.map(function (x) { return x.bezoek; })) || 1;
+    d.perDag.forEach(function (x) {
+      var kolom = el("span", "st-dag");
+      var balk = el("span", "st-dag__balk");
+      balk.style.height = (x.bezoek ? Math.max(3, (x.bezoek / maxDag) * 100) : 0) + "%";
+      kolom.title = new Date(x.datum + "T12:00:00").toLocaleDateString("nl-NL", { weekday: "short", day: "numeric", month: "short" }) +
+        ": " + x.bezoek + " bezoeken, " + x.pv + " paginaweergaven" + (x.aanmelding ? ", " + x.aanmelding + " aanmelding(en)" : "");
+      kolom.tabIndex = 0;
+      kolom.setAttribute("aria-label", kolom.title);
+      if (x.aanmelding) kolom.classList.add("st-dag--aanmelding");
+      kolom.appendChild(balk);
+      grafiek.appendChild(kolom);
+    });
+    b.appendChild(grafiek);
+    var as = el("div", "st-as");
+    as.appendChild(el("span", null, datum(d.perDag[0].datum)));
+    as.appendChild(el("span", null, "hoogste dag: " + maxDag + " bezoeken"));
+    as.appendChild(el("span", null, datum(d.perDag[d.perDag.length - 1].datum)));
+    b.appendChild(as);
+    if (verstuurd) b.appendChild(el("p", "kp-klein st-uitlegtekst", "Een gouden stip boven een dag = op die dag is er een aanmelding verstuurd."));
+    doos.appendChild(b);
+
+    /* Aanmeldformulier: waar haken mensen af? */
+    b = blok("Aanmeldformulier: waar haken mensen af?", "Elke regel laat zien hoeveel mensen die stap haalden. Het percentage is ten opzichte van de regel erboven. Een grote daling wijst op de plek waar mensen afhaken.");
+    var trechter = [
+      ["Aanmeldpagina bekeken", t["pv|/aanmelden"] || 0],
+      ["Formulier in beeld", t["form|gezien"] || 0],
+      ["Begonnen met invullen", t["form|gestart"] || 0],
+      ["Stap 2: Verandering", t["form|stap|2"] || 0],
+      ["Stap 3: Fysiek", t["form|stap|3"] || 0],
+      ["Stap 4: Aanpak", t["form|stap|4"] || 0],
+      ["Stap 5: Gegevens (naam, e-mail)", t["form|stap|5"] || 0],
+      ["Aanmelding verstuurd", verstuurd]
+    ];
+    b.appendChild(balken(trechter.map(function (r, i) {
+      return { label: r[0], waarde: r[1], extra: i ? procent(r[1], trechter[i - 1][1]) + " van vorige" : "" };
+    }), trechter[0][1] || 1));
+    var vast = [1, 2, 3, 4, 5].map(function (n) { return { label: "Stap " + n + ": " + ["Aanleiding", "Verandering", "Fysiek", "Aanpak", "Gegevens"][n - 1], waarde: t["form|vast|" + n] || 0 }; }).filter(function (r) { return r.waarde; });
+    if (vast.length) {
+      b.appendChild(el("h3", null, "Liepen vast op een stap"));
+      b.appendChild(el("p", "kp-klein st-uitlegtekst", "Zoveel keer klikte iemand op Volgende terwijl er nog een verplichte vraag leeg was."));
+      b.appendChild(balken(vast));
+    }
+    if (t["form|fout"]) b.appendChild(el("p", "bh-status", "Let op: " + t["form|fout"] + " keer lukte het versturen niet (bijvoorbeeld geen internet of een storing bij Formspree)."));
+    doos.appendChild(b);
+
+    /* Herkomst */
+    b = blok("Waar komen bezoekers vandaan?", "Per bezoek: de website waarop iemand op een link naar jouw site klikte.");
+    b.appendChild(balken(gesorteerd(groep(t, "bron|"), function (k) { return BRON[k] || k; }, 12)));
+    var utm = groep(t, "utm|");
+    if (Object.keys(utm).length) {
+      b.appendChild(el("h3", null, "Campagnes (links met ?bron=...)"));
+      b.appendChild(balken(gesorteerd(utm, function (k) { return k; }, 12)));
+    }
+    doos.appendChild(b);
+
+    var duo = el("div", "st-duo");
+    b = blok("Apparaat");
+    b.appendChild(balken(gesorteerd(groep(t, "apparaat|"), function (k) { return k.charAt(0).toUpperCase() + k.slice(1); })));
+    duo.appendChild(b);
+    b = blok("Land");
+    b.appendChild(balken(gesorteerd(groep(t, "land|"), function (k) { return LAND[k] || k; }, 8)));
+    duo.appendChild(b);
+    doos.appendChild(duo);
+
+    /* Pagina's */
+    b = blok("Pagina's", "Weergaven, hoeveel bezoekers hier binnenkwamen, hoe ver ze scrolden, en hoeveel de site daarna verlieten (uitstappagina).");
+    var tabel = el("table", "st-tabel");
+    var kop = el("tr");
+    ["Pagina", "Weergaven", "Binnenkomst", "25% gezien", "50%", "75%", "Tot onderaan", "Site verlaten"].forEach(function (h) { kop.appendChild(el("th", null, h)); });
+    var thead = el("thead"); thead.appendChild(kop); tabel.appendChild(thead);
+    var tbody = el("tbody");
+    Object.keys(PAGINA).forEach(function (p) {
+      var w = t["pv|" + p] || 0;
+      if (!w) return;
+      var tr = el("tr");
+      var weg = Math.max(0, w - (t["door|" + p] || 0));
+      [PAGINA[p], getalNL(w), getalNL(t["binnen|" + p] || 0),
+       procent(t["scroll|" + p + "|25"] || 0, w), procent(t["scroll|" + p + "|50"] || 0, w), procent(t["scroll|" + p + "|75"] || 0, w), procent(t["scroll|" + p + "|100"] || 0, w),
+       getalNL(weg) + " (" + procent(weg, w) + ")"].forEach(function (c, i) { tr.appendChild(el(i ? "td" : "th", null, c)); });
+      tbody.appendChild(tr);
+    });
+    tabel.appendChild(tbody);
+    var schuif = el("div", "st-schuif"); schuif.appendChild(tabel); b.appendChild(schuif);
+    b.appendChild(el("p", "kp-klein st-uitlegtekst", "Site verlaten = weggegaan zonder naar een andere pagina van de site te klikken. Op de aanmeldpagina is dat normaal na het versturen."));
+    doos.appendChild(b);
+
+    /* Homepage: tot waar lezen ze? */
+    var home = t["pv|/"] || 0;
+    if (home) {
+      b = blok("Homepage: tot waar lezen bezoekers?", "Van iedereen die de homepage opende: welk deel van de bezoekers kreeg elk onderdeel in beeld. Zakt het hard bij een onderdeel, dan haken daar veel mensen af.");
+      b.appendChild(balken(VOLGORDE.map(function (id) {
+        var n = t["sectie|/|" + id] || 0;
+        return { label: SECTIE[id], waarde: n, extra: procent(n, home) };
+      }), home));
+      doos.appendChild(b);
+    }
+
+    /* Kliks */
+    b = blok("Klikken op knoppen en links", "Welke knoppen werken het best? Per knop en de plek waar hij staat.");
+    var kliks = {};
+    Object.keys(groep(t, "klik|")).forEach(function (k) {
+      var delen = k.split("|"), doel = delen[0], plek = delen[1], p = delen[2];
+      var naam = (DOEL[doel] || doel) + " " + (PLEK[plek] || ("bij " + (SECTIE[plek] || plek))) + (p !== "/" ? " (" + (PAGINA[p] || p) + ")" : "");
+      kliks[naam] = (kliks[naam] || 0) + t["klik|" + k];
+    });
+    b.appendChild(balken(gesorteerd(kliks, function (k) { return k; }, 15), 0, "Nog geen klikken gemeten."));
+    doos.appendChild(b);
+  }
+
+  // Eigen bezoeken niet meetellen (alleen in deze browser)
+  var nietMeten = $("[data-nietmeten]");
+  try { nietMeten.checked = localStorage.getItem("tr_nietmeten") === "1"; } catch (e) { nietMeten.disabled = true; }
+  nietMeten.addEventListener("change", function () {
+    try { nietMeten.checked ? localStorage.setItem("tr_nietmeten", "1") : localStorage.removeItem("tr_nietmeten"); } catch (e) { /* stil */ }
   });
 
   /* ---------- Backups ---------- */

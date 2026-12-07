@@ -19,6 +19,16 @@
       "source": "/aanmeld-formulier",
       "destination": "/aanmelden",
       "permanent": true
+    },
+    {
+      "source": "/webmail",
+      "destination": "https://webmail.mijn.host/",
+      "permanent": false
+    },
+    {
+      "source": "/webmail/:path*",
+      "destination": "https://webmail.mijn.host/",
+      "permanent": false
     }
   ],
   "rewrites": [

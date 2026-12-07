@@ -133,6 +133,8 @@
       <p>Bij je eerste bezoek vraag ik of je marketingcookies toestaat. Je kunt kiezen voor <strong>Accepteren</strong> of <strong>Alleen noodzakelijk</strong>. Beide keuzes zijn even makkelijk en de website werkt in beide gevallen volledig.</p>
       <h3>Noodzakelijk (geen toestemming nodig)</h3>
       <p>Ik bewaar alleen jouw cookiekeuze in je browser (localStorage, naam <code>tr-consent</code>), zodat de vraag niet bij elk bezoek terugkomt. Deze keuze wordt 12 maanden onthouden en daarna opnieuw gevraagd. Hierbij worden geen gegevens naar derden gestuurd.</p>
+      <h3>Anonieme statistieken (zonder cookies)</h3>
+      <p>Om de website te verbeteren meten wij anoniem hoe de website wordt gebruikt, zonder cookies en zonder iets op je apparaat op te slaan. We tellen bijvoorbeeld hoeveel pagina's er worden bekeken, via welke website bezoekers binnenkomen (zoals LinkedIn of Google), hoe ver er op een pagina wordt gescrold, op welke knoppen wordt geklikt en tot welke stap het aanmeldformulier wordt ingevuld. Wat je in het formulier typt, wordt hierbij niet gemeten. We slaan geen IP-adressen op en maken geen profielen; er worden alleen opgetelde aantallen per dag bewaard, maximaal 400 dagen. Daarnaast gebruiken we Vercel Web Analytics, dat bezoekersaantallen telt zonder cookies en zonder IP-adressen te bewaren. Deze gegevens zijn niet tot jou als persoon te herleiden.</p>
       <h3>Marketing (alleen met jouw toestemming)</h3>
       <p>Alleen als je op <strong>Accepteren</strong> klikt, worden de volgende diensten geladen. Vóór je toestemming wordt er niets van deze partijen geladen.</p>
       <ul>
@@ -172,6 +174,10 @@
     <span>Private. Personal. Purposeful.<span data-cookie-wrap> · <button type="button" class="cookie-link" data-cookie-settings>Cookie-instellingen</button></span></span>
   </div>
 </footer>
+<!-- Statistieken zonder cookies: Vercel Web Analytics (bezoekers) en eigen anonieme tellers (zie js/meten.js) -->
+<script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
+<script defer src="/_vercel/insights/script.js"></script>
+<script src="js/meten.js?v=1"></script>
 <script src="js/consent.js?v=1"></script>
 </body>
 </html>
