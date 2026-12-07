@@ -76,3 +76,18 @@
 }
 .st-uitleg label.bh-vink { display:flex; margin:1.2rem 0 0; }
 .st-uitleg label.bh-vink input { display:inline-block; width:auto; margin:0; }
+
+/* Live en vandaag */
+.st-live { display:flex; flex-wrap:wrap; align-items:center; gap:1rem 1.4rem; padding:1.1rem 1.2rem; margin-bottom:1.5rem; border:1px solid var(--line-s); background:var(--ink-2); }
+.st-live__stip { width:12px; height:12px; border-radius:50%; background:var(--muted); flex:none; }
+.st-live.is-actief .st-live__stip { background:#7fc28e; box-shadow:0 0 0 0 rgb(127 194 142 / .6); animation:st-puls 2s infinite; }
+@keyframes st-puls { 70% { box-shadow:0 0 0 10px rgb(127 194 142 / 0); } 100% { box-shadow:0 0 0 0 rgb(127 194 142 / 0); } }
+@media (prefers-reduced-motion: reduce) { .st-live.is-actief .st-live__stip { animation:none; } }
+.st-live > div { display:grid; grid-template-columns:auto auto; align-items:baseline; gap:.1rem .8rem; }
+.st-live__naam { grid-column:1 / -1; font:700 .8rem/1.2 var(--ff-d); letter-spacing:.18em; text-transform:uppercase; color:var(--gold); }
+.st-live__getal { font:800 2.4rem/1 var(--ff-d); color:#fff; font-variant-numeric:tabular-nums; }
+.st-live__uitleg { font-size:.85rem; color:var(--muted); }
+.st-live__paginas { list-style:none; margin:0 0 0 auto; padding:0; display:flex; flex-wrap:wrap; gap:.4rem; }
+.st-live__paginas li { font-size:.85rem; color:var(--bone); border:1px solid var(--line); padding:.3rem .6rem; }
+.st-uren { gap:3px; }
+.st-dag--nu .st-dag__balk { background:var(--gold-l); }

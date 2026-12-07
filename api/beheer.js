@@ -140,7 +140,7 @@ module.exports = async function handler(req, res) {
       }
       case "statistieken": {
         // Opgetelde tellers van de laatste N dagen (zie api/meten.js). Eén Upstash-opdracht per dag.
-        const n = [7, 30, 90, 365].includes(Number(b.dagen)) ? Number(b.dagen) : 30;
+        const n = [1, 7, 30, 90, 365].includes(Number(b.dagen)) ? Number(b.dagen) : 30;
         const eind = new Date(K.vandaag() + "T12:00:00Z");
         const datums = Array.from({ length: n }, (_, i) => new Date(eind - (n - 1 - i) * 864e5).toISOString().slice(0, 10));
         const rijen = await Promise.all(datums.map((d) => K.redis("HGETALL", `stat:${d}`)));
@@ -158,7 +158,21 @@ module.exports = async function handler(req, res) {
           }
           return dag;
         });
-        return res.status(200).json({ ok: true, dagen: n, perDag, totaal });
+        // Bij "Vandaag": bezoeken en weergaven per uur
+        const perUur = n === 1 ? Array.from({ length: 24 }, (_, u) => {
+          const h = String(u).padStart(2, "0");
+          return { uur: h, bezoek: totaal[`uur|${h}`] || 0, pv: totaal[`uurpv|${h}`] || 0 };
+        }) : null;
+        return res.status(200).json({ ok: true, dagen: n, perDag, perUur, nuUur: K.uurNu(), totaal });
+      }
+      case "live": {
+        // Open pagina's met activiteit in de laatste 5 minuten (zie api/meten.js)
+        const nu = Date.now();
+        await K.redis("ZREMRANGEBYSCORE", "live", 0, nu - 5 * 60 * 1000);
+        const leden = (await K.redis("ZRANGE", "live", 0, -1)) || [];
+        const perPagina = {};
+        leden.forEach((l) => { const p = String(l).split("|")[1] || "/overig"; perPagina[p] = (perPagina[p] || 0) + 1; });
+        return res.status(200).json({ ok: true, nu: leden.length, perPagina, tijd: new Date(nu).toISOString() });
       }
       case "backup": {
         if (!B.ingesteld()) return res.status(503).json({ fout: "Stel eerst BACKUP_SLEUTEL in (minimaal 24 tekens) in Vercel en klik daarna op Redeploy." });

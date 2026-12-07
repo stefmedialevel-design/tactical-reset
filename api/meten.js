@@ -13,14 +13,24 @@ const K = require("./_lib/kern");
 const BEWAAR_SECONDEN = 400 * 24 * 3600;
 const MAX_PER_DAG = 60000; // beschermt het gratis Upstash-tegoed tegen spam
 const PAGINAS = new Set(["/", "/aanmelden", "/privacy"]);
+const LIVE_MS = 5 * 60 * 1000; // "nu op de site" = actief in de laatste 5 minuten
 const BOTS = /bot|crawl|spider|slurp|headless|lighthouse|pingdom|uptime|monitor|preview|facebookexternalhit|whatsapp|curl|wget|python|node-fetch|axios|go-http|java\//i;
 
-// Telt alle velden in één keer op (één Upstash-opdracht per melding).
+// Telt alle velden in één keer op en werkt de live-lijst bij (één Upstash-opdracht per melding).
+// Live: een lijst "wie is er nu", met per open pagina een willekeurige code die alleen in het geheugen
+// van die pagina bestaat (niet in een cookie of opslag) en na 5 minuten stilte vanzelf verdwijnt.
+// ARGV: 1 bewaartijd, 2 max per dag, 3 nu (ms), 4 live-code|pagina, 5 live-actie (+ of -), 6.. velden
 const SCRIPT = `
 local n = redis.call('HINCRBY', KEYS[1], '_meldingen', 1)
 if n == 1 then redis.call('EXPIRE', KEYS[1], ARGV[1]) end
 if n > tonumber(ARGV[2]) then return 0 end
-for i = 3, #ARGV do redis.call('HINCRBY', KEYS[1], ARGV[i], 1) end
+local nu = tonumber(ARGV[3])
+if ARGV[4] ~= '' then
+  if ARGV[5] == '-' then redis.call('ZREM', KEYS[2], ARGV[4]) else redis.call('ZADD', KEYS[2], nu, ARGV[4]) end
+  redis.call('ZREMRANGEBYSCORE', KEYS[2], 0, nu - ${LIVE_MS})
+  redis.call('EXPIRE', KEYS[2], 900)
+end
+for i = 6, #ARGV do redis.call('HINCRBY', KEYS[1], ARGV[i], 1) end
 return 1`;
 
 const woord = (v, max = 30) => (/^[a-z0-9-]{1,40}$/.test(String(v || "")) ? String(v).slice(0, max) : "");
@@ -53,12 +63,14 @@ function bron(ref) {
 function velden(b, req) {
   const p = pagina(b.p);
   const uit = [];
+  if (b.t === "puls") return uit; // alleen live bijwerken
   if (b.t === "start") {
-    uit.push("pv", `pv|${p}`);
+    const uur = K.uurNu();
+    uit.push("pv", `pv|${p}`, `uurpv|${uur}`);
     const br = bron(b.ref);
     if (b.nieuw || br) {
       // Binnenkomst van buiten de site = een bezoek.
-      uit.push("bezoek", `binnen|${p}`, `bron|${br || "direct"}`);
+      uit.push("bezoek", `uur|${uur}`, `binnen|${p}`, `bron|${br || "direct"}`);
       const campagne = String(b.utm || "").toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 40);
       if (campagne) uit.push(`utm|${campagne}`);
       const land = String(req.headers["x-vercel-ip-country"] || "");
@@ -107,8 +119,10 @@ module.exports = async function handler(req, res) {
     if (raw.length > 4000) return res.status(413).end();
     const b = K.leesBody({ body: raw });
     const lijst = velden(b, req);
-    if (lijst.length) {
-      await K.redis("EVAL", SCRIPT, 1, `stat:${K.vandaag()}`, BEWAAR_SECONDEN, MAX_PER_DAG, ...lijst.slice(0, 60));
+    const code = /^[a-f0-9]{12}$/.test(String(b.id || "")) ? `${b.id}|${pagina(b.p)}` : "";
+    if (lijst.length || code) {
+      await K.redis("EVAL", SCRIPT, 2, `stat:${K.vandaag()}`, "live", BEWAAR_SECONDEN, MAX_PER_DAG, Date.now(),
+        code, b.weg ? "-" : "+", ...lijst.slice(0, 60));
     }
     return res.status(204).end();
   } catch (e) {
@@ -118,3 +132,4 @@ module.exports = async function handler(req, res) {
 };
 
 module.exports.velden = velden; // voor tests
+module.exports.LIVE_MS = LIVE_MS;

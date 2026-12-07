@@ -21,8 +21,15 @@
   var verstuurd = {};          // wat al gemeld is, zodat niets dubbel telt
   var nu = { scroll: [], sec: [], klik: [], door: false, form: { stap: [], vast: [] } };
 
+  // Live-teller: een willekeurige code voor alleen deze open pagina. Staat nergens opgeslagen
+  // en verdwijnt zodra de pagina sluit; de server vergeet hem na 5 minuten stilte.
+  var id = "";
+  try { var r = new Uint8Array(6); crypto.getRandomValues(r); id = Array.prototype.map.call(r, function (x) { return ("0" + x.toString(16)).slice(-2); }).join(""); } catch (e) { /* geen live-meting */ }
+  var gestart = Date.now();
+
   function stuur(data) {
     data.p = pagina;
+    data.id = id;
     try { navigator.sendBeacon(ADRES, JSON.stringify(data)); } catch (e) { /* stil */ }
   }
 
@@ -117,6 +124,18 @@
     if (nu.door && !verstuurd.door) { verstuurd.door = 1; uit.door = true; iets = true; }
     if (iets) stuur(uit);
   }
-  document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden") melden(); });
-  window.addEventListener("pagehide", melden);
+  var isWeg = false;
+  function weg() {
+    melden();
+    if (!isWeg) { isWeg = true; stuur({ t: "puls", weg: true }); }
+  }
+  // Zolang de pagina zichtbaar is, elke minuut een teken van leven (maximaal 30 minuten)
+  function puls() {
+    if (document.visibilityState === "visible" && Date.now() - gestart < 30 * 60 * 1000) stuur({ t: "puls" });
+  }
+  setInterval(puls, 60 * 1000);
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "hidden") weg(); else { isWeg = false; puls(); }
+  });
+  window.addEventListener("pagehide", weg);
 })();
