@@ -121,12 +121,12 @@ function sendConfirmation(form) {
     }
   }
 
-  /* 6. Foto van de begeleider tonen zodra img/stephen.webp bestaat */
+  /* 6. Foto van de begeleider tonen zodra img/stephen-2.webp bestaat */
   const photo = document.querySelector("[data-photo]");
   if (photo) {
     const test = new Image();
     test.onload = () => photo.classList.add("has-photo");
-    test.src = "img/stephen.webp";
+    test.src = "img/stephen-2.webp";
   }
 
   /* Sticky knop op mobiel verbergen zodra de aanmeldsectie in beeld is */
