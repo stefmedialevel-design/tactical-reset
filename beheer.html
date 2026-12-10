@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/klant.css?v=5">
-  <link rel="stylesheet" href="css/beheer.css?v=10">
+  <link rel="stylesheet" href="css/beheer.css?v=11">
 </head>
 <body>
 <header class="kp-top"><div class="kp-wrap kp-wrap--breed">
@@ -42,6 +42,11 @@
       </div>
     </div>
     <p class="kp-melding" data-melding role="status"></p>
+    <div class="bh-aanmeldingen" data-aanmeldblok hidden>
+      <h2 class="bh-tussenkop">Aanmeldingen</h2>
+      <ul class="bh-lijst" data-aanmeldlijst></ul>
+    </div>
+    <h2 class="bh-tussenkop">Klanten</h2>
     <ul class="bh-lijst" data-lijst></ul>
     <p class="kp-klein">Verwijder een klant als de nazorg klaar is. Dan zijn alle gegevens en de link direct weg.</p>
 
@@ -104,6 +109,42 @@
     </details>
   </section>
 
+  <!-- Aanmelding afhandelen -->
+  <section data-scherm="aanmelding" hidden>
+    <button class="bh-tekstknop" type="button" data-terug>&larr; Alle klanten</button>
+    <p class="kp-eyebrow" data-astatus></p>
+    <h1 data-anaam></h1>
+    <p class="kp-sub" data-acontact></p>
+    <dl class="bh-antwoorden" data-antwoorden></dl>
+
+    <div class="bh-form">
+    <fieldset><legend>Jouw notitie</legend>
+      <label class="kp-veld">Alleen voor jou<textarea rows="3" maxlength="1000" data-anotitie placeholder="Bijv. indruk na het lezen, of na de intake"></textarea></label>
+    </fieldset>
+
+    <fieldset><legend>Stap 1. Intake plannen</legend>
+      <div class="bh-rij3">
+        <label class="kp-veld">Datum<input type="date" data-idatum></label>
+        <label class="kp-veld">Tijd<input type="time" data-itijd></label>
+        <label class="kp-veld">Waar<input maxlength="200" data-iwaar placeholder="Bijv. Teams-link, telefonisch of Tilburg"></label>
+      </div>
+      <div class="bh-knoppen"><button class="kp-knop" type="button" data-intake>Intake plannen en uitnodiging mailen</button></div>
+    </fieldset>
+
+    <fieldset><legend>Stap 2. Na de intake</legend>
+      <p class="kp-klein" style="margin:0">Maakt de klant aan met naam, e-mail, telefoon, functie en bedrijf. De antwoorden en je notitie gaan mee naar de klant, alleen zichtbaar voor jou. "Periode kiezen" staat meteen aan.</p>
+      <div class="bh-knoppen"><button class="kp-knop" type="button" data-naarklant>Maak klantportaal</button></div>
+    </fieldset>
+    </div>
+
+    <div class="bh-gevaar">
+      <button class="bh-tekstknop bh-rood" type="button" data-afwijzen>Afwijzen en afwijzingsmail maken</button>
+      <button class="bh-tekstknop" type="button" data-heropen hidden>Toch weer op Nieuw zetten</button>
+      <button class="bh-tekstknop bh-rood" type="button" data-aweg>Nu definitief wissen</button>
+    </div>
+    <p class="kp-melding" data-melding role="status"></p>
+  </section>
+
   <!-- Klant bewerken -->
   <section data-scherm="klant" hidden>
     <button class="bh-tekstknop" type="button" data-terug>&larr; Alle klanten</button>
@@ -124,7 +165,15 @@
           <label class="kp-veld">Voornaam *<input name="voornaam" required maxlength="60"></label>
           <label class="kp-veld">Achternaam<input name="achternaam" maxlength="80"></label>
           <label class="kp-veld">E-mail (voor het mailen van de link)<input name="email" type="email" maxlength="254"></label>
+          <label class="kp-veld">Telefoon<input name="telefoon" type="tel" maxlength="30"></label>
+          <label class="kp-veld">Functie<input name="functie" maxlength="120"></label>
+          <label class="kp-veld">Bedrijf<input name="bedrijf" maxlength="120"></label>
         </div>
+      </fieldset>
+
+      <fieldset data-motivatieblok hidden><legend>Aanmelding en motivatie</legend>
+        <p class="kp-klein" style="margin:0">Alleen voor jou. De klant ziet dit niet.</p>
+        <dl class="bh-antwoorden" data-motivatie></dl>
       </fieldset>
 
       <fieldset><legend>Wat ziet de klant?</legend>
@@ -199,9 +248,9 @@
       </fieldset>
 
       <fieldset><legend>Sportkeuring</legend>
-        <p class="kp-klein" style="margin:0">Staat "Sportkeuring" aan, dan downloadt de klant het keuringsformulier en mailt hij het ingevuld naar je terug. Vink hieronder aan zodra je het hebt.</p>
+        <p class="kp-klein" style="margin:0">Staat "Sportkeuring" aan, dan downloadt de klant je brief "Verzoek sportmedische beoordeling", neemt hem mee naar een sportarts en mailt je het advies. Vink hieronder aan zodra je het hebt.</p>
         <label class="bh-vink"><input type="checkbox" name="sportkeuring.ontvangen"> Ingevuld keuringsformulier ontvangen</label>
-        <a class="bh-tekstknop" href="/downloads/sportkeuringsformulier.pdf" target="_blank" rel="noopener">Formulier bekijken</a>
+        <a class="bh-tekstknop" href="/downloads/verzoek-sportmedische-beoordeling.pdf" target="_blank" rel="noopener">Brief bekijken</a>
       </fieldset>
 
       <fieldset><legend>Paklijst</legend>
@@ -226,6 +275,6 @@
     </div>
   </section>
 </main>
-<script src="js/beheer.js?v=10" defer></script>
+<script src="js/beheer.js?v=11" defer></script>
 </body>
 </html>

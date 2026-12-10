@@ -54,6 +54,7 @@
       bezetting = d.bezetting || {};
       tekenOnderdelen();
       tekenPeriodes();
+      laadAanmeldingen();
       var ul = $("[data-lijst]");
       ul.innerHTML = d.klanten.length ? "" : '<li><span class="kp-sub">Nog geen klanten.</span></li>';
       d.klanten.forEach(function (k) {
@@ -111,6 +112,9 @@
       if (el) el.checked = k && k.onderdelen ? !!k.onderdelen[n] : !!DELEN[n].standaard;
     });
     vulPeriodeKeuze(k);
+    var mot = k && k.aanmelding;
+    $("[data-motivatieblok]").hidden = !mot;
+    if (mot) $("[data-motivatie]").innerHTML = antwoordenHtml(mot);
     veld("factuur.nummer").placeholder = "Automatisch (" + volgendNummer + ")";
     rekenTotaal();
   }
@@ -126,7 +130,7 @@
     var fs = k.factuur || {};
     $("[data-factuurbekijk]").hidden = !(fs.heeftPdf || (fs.nummer && fs.datum));
     $("[data-factuurstatus]").textContent = fs.nummer && fs.datum
-      ? "Uitgegeven als " + fs.nummer + " op " + datum(fs.datum) + (fs.door === "klant" ? ", met gegevens van de klant" : "") + ". Pas je nu klantgegevens of het bedrag aan, dan verandert de PDF mee onder hetzelfde nummer. Is hij al betaald of geboekt, maak dan in je boekhouding een creditfactuur en vul hier een nieuw nummer in."
+      ? (fs.betaald && fs.betaalwijze ? "Betaald via " + fs.betaalwijze + (fs.betaaldOp ? " op " + datum(fs.betaaldOp) : "") + ". " : "") + "Uitgegeven als " + fs.nummer + " op " + datum(fs.datum) + (fs.door === "klant" ? ", met gegevens van de klant" : "") + ". Pas je nu klantgegevens of het bedrag aan, dan verandert de PDF mee onder hetzelfde nummer. Is hij al betaald of geboekt, maak dan in je boekhouding een creditfactuur en vul hier een nieuw nummer in."
       : (fs.door === "klant" ? "De klant heeft gegevens ingevuld." : "Wacht op factuurgegevens van de klant.");
     var link = linkVan(k);
     $("[data-link]").textContent = link;
@@ -210,6 +214,101 @@
     api({ actie: "verwijderen", id: huidig.id }).then(laadLijst).catch(function (err) { melding("klant", err.message); });
   });
 
+
+
+  /* ---------- Aanmeldingen ---------- */
+  var aanmelding = null, aanmeldDagen = 30;
+  var STATUS = { nieuw: "Nieuw", intake: "Intake gepland", afgewezen: "Afgewezen" };
+  function antwoordenHtml(a) {
+    var r = (a.antwoorden || []).map(function (x) { return "<div><dt>" + esc(x[0]) + "</dt><dd>" + esc(x[1]) + "</dd></div>"; });
+    if (a.intake && a.intake.datum) r.unshift("<div><dt>Intake</dt><dd>" + esc(datum(a.intake.datum) + (a.intake.tijd ? ", " + a.intake.tijd : "") + (a.intake.waar ? " · " + a.intake.waar : "")) + "</dd></div>");
+    if (a.notitie) r.unshift("<div><dt>Jouw notitie</dt><dd>" + esc(a.notitie) + "</dd></div>");
+    if (a.ontvangen) r.unshift("<div><dt>Aangemeld op</dt><dd>" + esc(new Date(a.ontvangen).toLocaleDateString("nl-NL", { day: "numeric", month: "long", year: "numeric" })) + "</dd></div>");
+    return r.join("");
+  }
+  function laadAanmeldingen() {
+    api({ actie: "aanmeldingen" }).then(function (d) {
+      aanmeldDagen = d.dagen;
+      var ul = $("[data-aanmeldlijst]");
+      ul.innerHTML = "";
+      $("[data-aanmeldblok]").hidden = !d.aanmeldingen.length;
+      d.aanmeldingen.forEach(function (a) {
+        var v = a.velden || {};
+        var li = document.createElement("li");
+        if (a.status === "afgewezen") li.className = "is-afgewezen";
+        var wanneer = new Date(a.ontvangen).toLocaleDateString("nl-NL", { day: "numeric", month: "short" });
+        var extra = a.status === "intake" && a.intake && a.intake.datum ? " · intake " + datum(a.intake.datum) + (a.intake.tijd ? " " + a.intake.tijd : "")
+          : a.status === "afgewezen" ? " · wordt " + aanmeldDagen + " dagen na afwijzen gewist" : "";
+        li.innerHTML = "<div><strong>" + esc((v.voornaam || "") + " " + (v.achternaam || "")) + '</strong><span class="bh-label bh-label--' + a.status + '">' + STATUS[a.status] + "</span>" +
+          '<span class="kp-sub">Aangemeld ' + esc(wanneer) + (v.functie ? " · " + esc(v.functie) : "") + (v.bedrijf ? ", " + esc(v.bedrijf) : "") + esc(extra) + "</span></div>" +
+          '<div class="bh-knoppen"><button class="kp-knop" type="button">Bekijk</button></div>';
+        li.querySelector("button").addEventListener("click", function () { openAanmelding(a); });
+        ul.appendChild(li);
+      });
+    }).catch(function (err) { melding("lijst", err.message); });
+  }
+  function openAanmelding(a) {
+    aanmelding = a;
+    var v = a.velden || {};
+    $("[data-anaam]").textContent = (v.voornaam || "") + " " + (v.achternaam || "");
+    $("[data-astatus]").textContent = STATUS[a.status];
+    $("[data-acontact]").innerHTML = [v.email ? '<a href="mailto:' + esc(v.email) + '">' + esc(v.email) + "</a>" : "", v.telefoon ? '<a href="tel:' + esc(v.telefoon.replace(/[^\d+]/g, "")) + '">' + esc(v.telefoon) + "</a>" : "",
+      esc([v.functie, v.bedrijf].filter(Boolean).join(", ")), v.leeftijd ? esc(v.leeftijd) + " jaar" : ""].filter(Boolean).join(" · ");
+    $("[data-antwoorden]").innerHTML = antwoordenHtml({ antwoorden: a.antwoorden, ontvangen: a.ontvangen });
+    $("[data-anotitie]").value = a.notitie || "";
+    var i = a.intake || {};
+    $("[data-idatum]").value = i.datum || ""; $("[data-itijd]").value = i.tijd || ""; $("[data-iwaar]").value = i.waar || "";
+    $("[data-afwijzen]").hidden = a.status === "afgewezen";
+    $("[data-heropen]").hidden = a.status !== "afgewezen";
+    melding("aanmelding", a.status === "afgewezen" ? "Afgewezen. Deze aanmelding wordt " + aanmeldDagen + " dagen na het afwijzen automatisch gewist." : "");
+    toon("aanmelding");
+  }
+  function mailto(aan, onderwerp, tekst) {
+    location.href = "mailto:" + encodeURIComponent(aan || "") + "?subject=" + encodeURIComponent(onderwerp) + "&body=" + encodeURIComponent(tekst);
+  }
+  function zetStatus(status, extra) {
+    return api(Object.assign({ actie: "aanmeldingStatus", id: aanmelding.id, status: status, notitie: $("[data-anotitie]").value }, extra || {}))
+      .then(function (d) { aanmelding = d.aanmelding; return d; });
+  }
+  $("[data-intake]").addEventListener("click", function () {
+    var i = { datum: $("[data-idatum]").value, tijd: $("[data-itijd]").value, waar: $("[data-iwaar]").value.trim() };
+    if (!i.datum || !i.tijd) return melding("aanmelding", "Vul een datum en tijd in.");
+    zetStatus("intake", { intake: i }).then(function () {
+      var v = aanmelding.velden;
+      var wanneer = new Date(i.datum + "T12:00:00").toLocaleDateString("nl-NL", { weekday: "long", day: "numeric", month: "long" }) + " om " + i.tijd + " uur";
+      mailto(v.email, "Uitnodiging intake The Tactical RESET",
+        "Hoi " + v.voornaam + ",\n\nDank je voor je aanmelding voor The Tactical RESET. Ik heb hem met aandacht gelezen en wil graag kennismaken in een intakegesprek.\n\n" +
+        "Voorstel: " + wanneer + (i.waar ? "\nWaar: " + i.waar : "") + "\n\nPast dit niet? Laat het me weten, dan zoeken we een ander moment.\n\nStephen");
+      openAanmelding(aanmelding);
+      melding("aanmelding", "Intake staat gepland. Je mailprogramma opent met de uitnodiging.");
+    }).catch(function (e) { melding("aanmelding", e.message); });
+  });
+  $("[data-afwijzen]").addEventListener("click", function () {
+    if (!confirm("Aanmelding afwijzen? De gegevens worden na " + aanmeldDagen + " dagen automatisch gewist.")) return;
+    zetStatus("afgewezen").then(function () {
+      var v = aanmelding.velden;
+      mailto(v.email, "Je aanmelding voor The Tactical RESET",
+        "Hoi " + v.voornaam + ",\n\nDank je voor je aanmelding en voor je openheid. Ik heb hem zorgvuldig gelezen. Op dit moment is The Tactical RESET niet de juiste stap voor jou, en daarom ga ik niet verder met je aanmelding.\n\n" +
+        "Ik wens je veel sterkte en succes met wat er op je pad ligt.\n\nStephen");
+      openAanmelding(aanmelding);
+    }).catch(function (e) { melding("aanmelding", e.message); });
+  });
+  $("[data-heropen]").addEventListener("click", function () {
+    zetStatus("nieuw").then(function () { openAanmelding(aanmelding); melding("aanmelding", "Weer op Nieuw gezet."); }).catch(function (e) { melding("aanmelding", e.message); });
+  });
+  $("[data-aweg]").addEventListener("click", function () {
+    if (!confirm("Deze aanmelding nu definitief wissen?")) return;
+    api({ actie: "aanmeldingWeg", id: aanmelding.id }).then(laadLijst).catch(function (e) { melding("aanmelding", e.message); });
+  });
+  $("[data-naarklant]").addEventListener("click", function () {
+    var notitie = $("[data-anotitie]").value;
+    (notitie !== (aanmelding.notitie || "") ? zetStatus(aanmelding.status) : Promise.resolve()).then(function () {
+      return api({ actie: "naarKlant", id: aanmelding.id });
+    }).then(function (d) {
+      open(d.klant);
+      melding("klant", "Klantportaal gemaakt. Kies hieronder wat de klant ziet en stuur de link.");
+    }).catch(function (e) { melding("aanmelding", e.message); });
+  });
 
   /* ---------- Onderdelen en periodes ---------- */
   var kortDatum = function (d) { return d ? new Date(d + "T12:00:00").toLocaleDateString("nl-NL", { day: "numeric", month: "short" }) : "?"; };

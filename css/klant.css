@@ -146,3 +146,12 @@ input[type=date]::-webkit-calendar-picker-indicator, input[type=time]::-webkit-c
 .kp-maand__dagen .is-periode:hover { background:rgba(201,180,140,.32); }
 .kp-maand__dagen .is-gekozen { background:var(--gold); color:var(--ink); font-weight:600; }
 .kp-maand__dagen .is-vol { background:none; color:var(--muted); text-decoration:line-through; opacity:.5; cursor:not-allowed; }
+/* Aanspreekpunt */
+.kp-contact--groot { display:grid; grid-template-columns:96px 1fr; gap:1.2rem; align-items:start; }
+.kp-contact__foto { width:96px; height:96px; object-fit:cover; border-radius:50%; border:1px solid var(--line-s); }
+.kp-contact__tekst { color:var(--muted); margin:.4rem 0 .2rem; }
+.kp-contact__knoppen { display:flex; flex-wrap:wrap; gap:.5rem; }
+.kp-contact__knoppen .kp-knop { margin-top:.4rem; }
+@media (max-width: 30rem) { .kp-contact--groot { grid-template-columns:1fr; } }
+.kp-melding--rust { margin-top:1rem; padding:.8rem 1rem; border-left:2px solid var(--gold); color:#fff; }
+.kp-mollie { margin:0 0 .4rem; }
