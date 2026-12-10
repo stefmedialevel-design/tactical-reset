@@ -40,11 +40,12 @@ module.exports = async function handler(req, res) {
       case "lijst": {
         const ids = (await K.redis("SMEMBERS", "klanten")) || [];
         const klanten = (await Promise.all(ids.map(K.klantOpId))).filter(Boolean);
-        klanten.forEach((k) => (k.fase = K.fase(k)));
+        klanten.forEach((k) => { k.fase = K.fase(k); k.onderdelen = K.onderdelen(k); });
         klanten.sort((a, c) => String(c.aankomst || "9").localeCompare(String(a.aankomst || "9")));
         const jaar = K.vandaag().slice(0, 4);
         const volgendNummer = F.volgendNummer(klanten, jaar, await F.teller(K, jaar));
-        return res.status(200).json({ klanten, paklijst: K.STANDAARD_PAKLIJST, volgendNummer, prijs: F.PRIJS_STANDAARD });
+        const periodes = await K.leesPeriodes();
+        return res.status(200).json({ klanten, paklijst: K.STANDAARD_PAKLIJST, volgendNummer, prijs: F.PRIJS_STANDAARD, periodes, bezetting: K.bezetting(klanten), onderdelen: K.ONDERDELEN });
       }
       case "opslaan": {
         const inv = b.klant || {};
@@ -66,8 +67,21 @@ module.exports = async function handler(req, res) {
           terugtijd: t(inv.terugtijd),
           intake: { link: /^https:\/\//.test(inv.intake?.link || "") ? K.tekst(inv.intake.link, 500) : "", ingevuld: !!inv.intake?.ingevuld },
           paklijst: String(inv.paklijst || "").split("\n").map((s) => K.tekst(s, 120)).filter(Boolean).slice(0, 30).join("\n"),
+          onderdelen: Object.fromEntries(Object.keys(K.ONDERDELEN).map((n) => [n, !!inv.onderdelen?.[n]])),
+          sportkeuring: { ontvangen: !!inv.sportkeuring?.ontvangen },
           sessies: [0, 1, 2].map((i) => ({ datum: d(inv.sessies?.[i]?.datum), tijd: t(inv.sessies?.[i]?.tijd), waar: K.tekst(inv.sessies?.[i]?.waar, 120) })),
         });
+        // Periode: Stephen kan hem kiezen, wissen of bevestigen. Aankomst en vertrek volgen de periode.
+        const pid = String(inv.periode?.id || "");
+        if (!pid) k.periode = null;
+        else {
+          const p = (await K.leesPeriodes()).find((x) => x.id === pid);
+          if (p && k.periode?.id !== p.id) {
+            k.periode = { id: p.id, start: p.start, eind: p.eind, gekozen: new Date().toISOString(), door: "stephen" };
+            k.aankomst = p.start; k.vertrek = p.eind;
+          }
+          if (k.periode) k.periode.bevestigd = !!inv.periode?.bevestigd;
+        }
         const f = inv.factuur || {};
         // Factuurgegevens van de klant: alleen overschrijven als Stephen ze in het formulier heeft aangepast,
         // zodat gegevens die de klant intussen zelf heeft ingevuld niet verloren gaan.
@@ -100,7 +114,21 @@ module.exports = async function handler(req, res) {
           await K.redis("SET", `link:${k.token}`, k.id);
           await K.redis("SADD", "klanten", k.id);
         }
-        return res.status(200).json({ ok: true, klant: k });
+        return res.status(200).json({ ok: true, klant: { ...k, onderdelen: K.onderdelen(k) } });
+      }
+      case "periodes": {
+        const lijst = K.schonePeriodes(b.periodes);
+        await K.redis("SET", "periodes", JSON.stringify(lijst));
+        // Data van een periode aangepast? Dan schuiven de klanten in die periode mee.
+        for (const k of await K.alleKlanten()) {
+          const p = k.periode && lijst.find((x) => x.id === k.periode.id);
+          if (p && (p.start !== k.periode.start || p.eind !== k.periode.eind)) {
+            Object.assign(k.periode, { start: p.start, eind: p.eind });
+            k.aankomst = p.start; k.vertrek = p.eind;
+            await K.bewaarKlant(k);
+          }
+        }
+        return res.status(200).json({ ok: true, periodes: lijst });
       }
       case "factuur": {
         const k = await K.klantOpId(b.id);

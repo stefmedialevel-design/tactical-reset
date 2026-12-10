@@ -3,4 +3,5 @@ Allow: /
 Disallow: /k/
 Disallow: /beheer
 Disallow: /api/
+Disallow: /downloads/
 Sitemap: https://www.tacticalreset.nl/sitemap.xml

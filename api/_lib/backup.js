@@ -1,5 +1,5 @@
 /*
-  Backup van alle klantgegevens in Upstash: klanten, links, eigen factuur-PDF's en factuurtellers.
+  Backup van alle klantgegevens in Upstash: klanten, links, eigen factuur-PDF's, factuurtellers en periodes.
   Het bestand is versleuteld met AES-256-GCM. De sleutel komt uit de Vercel-variabele BACKUP_SLEUTEL
   (minimaal 24 tekens). Zonder die sleutel is een backup onleesbaar, dus bewaar hem ook in je wachtwoordmanager.
   Andere gegevens in dezelfde database (bijv. inlogpogingen) worden niet meegenomen of aangeraakt.
@@ -9,7 +9,7 @@ const zlib = require("zlib");
 
 const SLEUTEL = process.env.BACKUP_SLEUTEL || "";
 const FORMAAT = "tactical-reset-backup";
-const PATRONEN = ["klant:*", "link:*", "factuurteller:*"];
+const PATRONEN = ["klant:*", "link:*", "factuurteller:*", "periodes"];
 const SETS = ["klanten"];
 
 const ingesteld = () => SLEUTEL.length >= 24;
@@ -69,7 +69,7 @@ function ontsleutel(tekst) {
 
 // Zet de backup volledig terug: huidige klantgegevens worden vervangen door die uit de backup.
 async function zetTerug(K, dump) {
-  const toegestaan = (s) => /^(klant:[a-f0-9]{16}(:factuur)?|link:[A-Za-z0-9_-]{32}|factuurteller:\d{4})$/.test(s);
+  const toegestaan = (s) => /^(klant:[a-f0-9]{16}(:factuur)?|link:[A-Za-z0-9_-]{32}|factuurteller:\d{4}|periodes)$/.test(s);
   const nieuw = Object.entries(dump.strings).filter(([s, w]) => toegestaan(s) && typeof w === "string");
   const ids = (dump.sets.klanten || []).filter((i) => /^[a-f0-9]{16}$/.test(i));
   const oud = [];
