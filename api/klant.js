@@ -12,7 +12,7 @@ const K = require("./_lib/kern");
 const F = require("./_lib/factuur");
 const { esc } = K;
 // Ophogen bij elke wijziging in css/klant.css of js/klant.js, zodat browsers de nieuwe versie laden.
-const VERSIE = "6";
+const VERSIE = "7";
 
 module.exports = async function handler(req, res) {
   K.priveHeaders(res);
@@ -32,7 +32,7 @@ module.exports = async function handler(req, res) {
         if (!K.onderdelen(klant).periode) return meld(403, "Inschrijven staat voor jou nog niet open.");
         if (klant.periode?.bevestigd) return meld(409, "Je periode staat vast. Wil je toch wisselen? Mail of bel me even.");
         const periodes = await K.leesPeriodes();
-        const p = periodes.find((x) => x.id === String(b.periode || ""));
+        const p = aangeboden(klant, periodes).find((x) => x.id === String(b.periode || ""));
         if (!p || p.start <= K.vandaag()) return meld(400, "Kies een van de periodes.");
         const bezet = K.bezetting(await K.alleKlanten(), klant.id)[p.id] || 0;
         if (p.plekken && bezet >= p.plekken) return meld(409, "Deze periode is net vol geraakt. Kies een andere, of mail me.");
@@ -328,20 +328,58 @@ function factuurForm(k, token) {
     <button class="kp-knop" type="submit">Factuur aanmaken</button><p class="kp-melding" data-melding role="status"></p></form>`;
 }
 
+// Periodes die deze klant mag kiezen (leeg aanbod = alle)
+function aangeboden(k, periodes) {
+  const aanbod = Array.isArray(k.periodesAanbod) ? k.periodesAanbod : [];
+  return aanbod.length ? periodes.filter((p) => aanbod.includes(p.id)) : periodes;
+}
+
+// Maandkalender: dagen van een periode zijn labels van de bijbehorende keuze, dus klikken kiest de periode (ook zonder JavaScript).
+function kalender(open, bezet, gekozenId) {
+  const MAAND = ["januari", "februari", "maart", "april", "mei", "juni", "juli", "augustus", "september", "oktober", "november", "december"];
+  const maanden = [];
+  open.forEach((p) => {
+    for (let d = new Date(p.start.slice(0, 7) + "-01T12:00:00Z"); d.toISOString().slice(0, 7) <= p.eind.slice(0, 7); d.setUTCMonth(d.getUTCMonth() + 1)) {
+      const m = d.toISOString().slice(0, 7);
+      if (!maanden.includes(m)) maanden.push(m);
+    }
+  });
+  maanden.sort();
+  const dagIn = (dag) => open.find((p) => dag >= p.start && dag <= p.eind);
+  return `<div class="kp-kalender" data-kalender>${maanden.map((m, mi) => {
+    const [j, mm] = m.split("-").map(Number);
+    const eerste = new Date(Date.UTC(j, mm - 1, 1, 12));
+    const leeg = (eerste.getUTCDay() + 6) % 7; // maandag eerst
+    const dagen = new Date(Date.UTC(j, mm, 0, 12)).getUTCDate();
+    let cellen = "<span></span>".repeat(leeg);
+    for (let d = 1; d <= dagen; d++) {
+      const dag = `${m}-${String(d).padStart(2, "0")}`;
+      const p = dagIn(dag);
+      if (!p) { cellen += `<span>${d}</span>`; continue; }
+      const vol = p.plekken && (bezet[p.id] || 0) >= p.plekken && p.id !== gekozenId;
+      const kl = ["is-periode", vol ? "is-vol" : "", p.id === gekozenId ? "is-gekozen" : "", dag === p.start ? "is-begin" : "", dag === p.eind ? "is-eind" : ""].filter(Boolean).join(" ");
+      cellen += vol ? `<span class="${kl}" title="Vol">${d}</span>` : `<label class="${kl}" for="periode-${esc(p.id)}" data-p="${esc(p.id)}">${d}</label>`;
+    }
+    return `<div class="kp-maand" data-maand="${mi}"><div class="kp-maand__kop"><button type="button" class="kp-maand__pijl" data-vorige aria-label="Vorige maand">‹</button><strong>${MAAND[mm - 1]} ${j}</strong><button type="button" class="kp-maand__pijl" data-volgende aria-label="Volgende maand">›</button></div>
+      <div class="kp-maand__dagen"><span>ma</span><span>di</span><span>wo</span><span>do</span><span>vr</span><span>za</span><span>zo</span>${cellen}</div></div>`;
+  }).join("")}</div>`;
+}
+
 function periodeForm(k, token, periodes, bezet) {
   const nu = K.vandaag();
-  const open = periodes.filter((p) => p.start > nu);
+  const open = aangeboden(k, periodes).filter((p) => p.start > nu);
   if (!open.length) return `<p class="kp-klein">Er staan nog geen nieuwe periodes open. Ik laat het je weten zodra dat zo is.</p>`;
   const keuzes = open.map((p) => {
     const vol = p.plekken && (bezet[p.id] || 0) >= p.plekken;
     const over = p.plekken ? p.plekken - (bezet[p.id] || 0) : 0;
     const nu = k.periode && k.periode.id === p.id;
     const sub = vol ? "Vol" : p.plekken && over <= 2 ? `Nog ${over} ${over === 1 ? "plek" : "plekken"}` : "";
-    return `<label class="${vol ? "is-vol" : ""}"><input type="radio" name="periode" value="${esc(p.id)}" ${nu ? "checked" : ""} ${vol && !nu ? "disabled" : ""} required>
+    return `<label class="${vol ? "is-vol" : ""}"><input type="radio" id="periode-${esc(p.id)}" name="periode" value="${esc(p.id)}" ${nu ? "checked" : ""} ${vol && !nu ? "disabled" : ""} required>
       <span><strong>${esc(K.datumKort(p.start))} – ${esc(K.datumKort(p.eind))} ${esc(p.start.slice(0, 4))}</strong>${p.notitie ? `<small>${esc(p.notitie)}</small>` : ""}${sub ? `<small>${sub}</small>` : ""}</span></label>`;
   }).join("");
   return `<form class="kp-vlucht kp-periodes" data-vlucht action="/k/${token}" method="post">
     <input type="hidden" name="formulier" value="periode">
+    ${kalender(open, bezet, k.periode && k.periode.id)}
     <div class="kp-periodelijst" role="radiogroup" aria-label="Periodes">${keuzes}</div>
     <button class="kp-knop" type="submit">Deze periode kiezen</button><p class="kp-melding" data-melding role="status"></p></form>`;
 }

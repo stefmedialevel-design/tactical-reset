@@ -69,6 +69,12 @@ module.exports = async function handler(req, res) {
           paklijst: String(inv.paklijst || "").split("\n").map((s) => K.tekst(s, 120)).filter(Boolean).slice(0, 30).join("\n"),
           onderdelen: Object.fromEntries(Object.keys(K.ONDERDELEN).map((n) => [n, !!inv.onderdelen?.[n]])),
           sportkeuring: { ontvangen: !!inv.sportkeuring?.ontvangen },
+          // Welke periodes deze klant mag kiezen. Leeg = alle (ook periodes die je later toevoegt).
+          periodesAanbod: await (async () => {
+            const alle = (await K.leesPeriodes()).map((x) => x.id);
+            const aan = alle.filter((id) => inv.aanbod?.[id] === true);
+            return aan.length === alle.length ? [] : aan;
+          })(),
           sessies: [0, 1, 2].map((i) => ({ datum: d(inv.sessies?.[i]?.datum), tijd: t(inv.sessies?.[i]?.tijd), waar: K.tekst(inv.sessies?.[i]?.waar, 120) })),
         });
         // Periode: Stephen kan hem kiezen, wissen of bevestigen. Aankomst en vertrek volgen de periode.

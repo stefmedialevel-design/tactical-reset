@@ -237,7 +237,23 @@
       sel.appendChild(o);
     });
     sel.value = gekozen ? gekozen.id : "";
+    // Welke periodes deze klant ziet (leeg aanbod = alle)
+    var aanbod = (k && k.periodesAanbod) || [];
+    var doos = $("[data-aanbod]");
+    doos.innerHTML = "";
+    periodes.forEach(function (p) {
+      var l = document.createElement("label");
+      l.className = "bh-vink";
+      l.innerHTML = '<input type="checkbox" name="aanbod.' + esc(p.id) + '"' + (!aanbod.length || aanbod.indexOf(p.id) > -1 ? " checked" : "") + "> " + esc(periodeTekst(p)) +
+        (p.plekken ? ' <small>(' + (bezetting[p.id] || 0) + "/" + p.plekken + ")</small>" : "");
+      doos.appendChild(l);
+    });
     veld("periode.bevestigd").checked = !!(gekozen && gekozen.bevestigd);
+  }
+  function plekOpties(n) {
+    var h = '<option value="0">Onbeperkt</option>';
+    for (var i = 1; i <= 20; i++) h += '<option value="' + i + '"' + (Number(n) === i ? " selected" : "") + ">" + i + "</option>";
+    return h;
   }
   function periodeRij(p) {
     var div = document.createElement("div");
@@ -245,7 +261,7 @@
     div.dataset.id = p.id || "";
     div.innerHTML = '<label class="kp-veld">Van<input type="date" data-v="start" value="' + esc(p.start || "") + '"></label>' +
       '<label class="kp-veld">Tot en met<input type="date" data-v="eind" value="' + esc(p.eind || "") + '"></label>' +
-      '<label class="kp-veld">Plekken<input type="number" min="0" max="99" data-v="plekken" value="' + esc(p.plekken || "") + '"></label>' +
+      '<label class="kp-veld">Plekken<select data-v="plekken">' + plekOpties(p.plekken) + '</select></label>' +
       '<label class="kp-veld">Notitie voor de klant<input maxlength="80" data-v="notitie" value="' + esc(p.notitie || "") + '" placeholder="Bijv. Pasen"></label>' +
       '<button class="bh-tekstknop bh-rood" type="button">Weg</button>' +
       (p.id ? '<p class="bh-periode__bezet">' + (bezetting[p.id] || 0) + " klant(en) gekozen" + "</p>" : "");
@@ -273,7 +289,7 @@
     if (fout) return meld("Vul bij elke periode een begin- en einddatum in (einde na begin).");
     meld("Opslaan...");
     api({ actie: "periodes", periodes: lijst }).then(function (d) {
-      periodes = d.periodes; tekenPeriodes(); meld("Opgeslagen: " + periodes.length + " periode(s).");
+      periodes = d.periodes; tekenPeriodes(); vulPeriodeKeuze(huidig); meld("Opgeslagen: " + periodes.length + " periode(s).");
     }).catch(function (e) { meld(e.message); });
   });
 

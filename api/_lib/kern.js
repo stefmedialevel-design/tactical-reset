@@ -179,8 +179,14 @@ function onderdelen(k) {
 
 /* ---------- Periodes (inschrijfmodule) ---------- */
 // periodes  JSON-lijst [{id, start, eind, plekken, notitie}]
+// De periodes van 2027. Zolang Stephen in beheer niets opslaat, gelden deze.
+const STANDAARD_PERIODES = [
+  ["2027-03-01", "2027-03-09"], ["2027-03-31", "2027-04-08"], ["2027-04-15", "2027-04-23"], ["2027-05-19", "2027-05-27"],
+  ["2027-09-10", "2027-09-18"], ["2027-10-15", "2027-10-23"], ["2027-11-08", "2027-11-16"], ["2027-11-18", "2027-11-26"],
+].map(([start, eind], i) => ({ id: "a027000" + (i + 1), start, eind, plekken: 0, notitie: "" }));
 async function leesPeriodes() {
   const s = await redis("GET", "periodes");
+  if (s == null) return STANDAARD_PERIODES.map((p) => ({ ...p }));
   try { return (JSON.parse(s || "[]") || []).filter((p) => p && p.id); } catch { return []; }
 }
 function schonePeriodes(lijst) {

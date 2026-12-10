@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/klant.css?v=5">
-  <link rel="stylesheet" href="css/beheer.css?v=9">
+  <link rel="stylesheet" href="css/beheer.css?v=10">
 </head>
 <body>
 <header class="kp-top"><div class="kp-wrap kp-wrap--breed">
@@ -137,6 +137,10 @@
           <label class="kp-veld">Periode<select name="periode.id" data-periodekeuze><option value="">Geen periode</option></select></label>
           <label class="bh-vink bh-vink--onder"><input type="checkbox" name="periode.bevestigd"> Periode bevestigd (klant kan niet meer wisselen)</label>
         </div>
+        <div class="bh-aanbod">
+          <p class="kp-klein" style="margin:0">Welke periodes ziet deze klant bij "Periode kiezen"? Alles aangevinkt = alle periodes, ook die je later toevoegt.</p>
+          <div data-aanbod></div>
+        </div>
         <div class="bh-rij3">
           <label class="kp-veld">Aankomst<input name="aankomst" type="date"></label>
           <label class="kp-veld">Ophaaltijd<input name="ophaaltijd" type="time"></label>
@@ -222,6 +226,6 @@
     </div>
   </section>
 </main>
-<script src="js/beheer.js?v=9" defer></script>
+<script src="js/beheer.js?v=10" defer></script>
 </body>
 </html>
