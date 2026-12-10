@@ -160,7 +160,51 @@ const CONTACT = {
   telefoon: process.env.CONTACT_TELEFOON || "+31 6 22 41 30 14",
 };
 
+
+/* ---------- Onderdelen per klant (aan/uit in beheer) ---------- */
+// Volgorde = volgorde in het portaal. Klanten van vóór deze schakelaars houden wat ze al zagen.
+const ONDERDELEN = {
+  periode: { naam: "Periode kiezen", uitleg: "De klant kiest zelf een van je periodes. Aankomst en vertrek worden dan automatisch ingevuld.", standaard: false },
+  intake: { naam: "Intakeformulier", uitleg: "Taak met een knop naar je online vragenlijst (link hieronder bij Intake).", standaard: true },
+  vlucht: { naam: "Vluchtgegevens doorgeven", uitleg: "De klant vult zelf zijn heen- en terugvlucht in. Verschijnt zodra de data bekend zijn.", standaard: true },
+  sportkeuring: { naam: "Sportkeuring", uitleg: "Taak met het keuringsformulier om te downloaden en ingevuld terug te mailen.", standaard: false },
+  paklijst: { naam: "Paklijst", uitleg: "Afvinklijst op de pagina, ook te downloaden als PDF.", standaard: true },
+  factuur: { naam: "Factuur", uitleg: "Factuurgegevens invullen, online betalen en de PDF downloaden.", standaard: true },
+  nazorg: { naam: "Nazorgsessies", uitleg: "De 3 sessies na de reset, zodra je ze hebt ingepland.", standaard: true },
+};
+function onderdelen(k) {
+  const o = (k && k.onderdelen) || {};
+  return Object.fromEntries(Object.entries(ONDERDELEN).map(([n, d]) => [n, typeof o[n] === "boolean" ? o[n] : d.standaard]));
+}
+
+/* ---------- Periodes (inschrijfmodule) ---------- */
+// periodes  JSON-lijst [{id, start, eind, plekken, notitie}]
+async function leesPeriodes() {
+  const s = await redis("GET", "periodes");
+  try { return (JSON.parse(s || "[]") || []).filter((p) => p && p.id); } catch { return []; }
+}
+function schonePeriodes(lijst) {
+  return (Array.isArray(lijst) ? lijst : []).slice(0, 60).map((p) => ({
+    id: /^[a-f0-9]{8}$/.test(p.id || "") ? p.id : crypto.randomBytes(4).toString("hex"),
+    start: geldigeDatum(p.start) ? p.start : "",
+    eind: geldigeDatum(p.eind) ? p.eind : "",
+    plekken: Math.max(0, Math.min(99, parseInt(p.plekken, 10) || 0)),
+    notitie: tekst(p.notitie, 80),
+  })).filter((p) => p.start && p.eind && p.eind >= p.start).sort((a, b) => a.start.localeCompare(b.start));
+}
+// Hoeveel klanten per periode hebben gekozen (optioneel zonder één klant, voor wie zelf wisselt)
+function bezetting(klanten, behalve) {
+  const tel = {};
+  klanten.forEach((k) => { if (k.id !== behalve && k.periode?.id) tel[k.periode.id] = (tel[k.periode.id] || 0) + 1; });
+  return tel;
+}
+async function alleKlanten() {
+  const ids = (await redis("SMEMBERS", "klanten")) || [];
+  return (await Promise.all(ids.map(klantOpId))).filter(Boolean);
+}
+
 module.exports = {
+  ONDERDELEN, onderdelen, leesPeriodes, schonePeriodes, bezetting, alleKlanten,
   redis, nieuwToken, nieuwId, geldigToken, klantOpId, klantOpToken, bewaarKlant, STANDAARD_PAKLIJST,
   vandaag, uurNu, geldigeDatum, datumLang, datumKort, fase,
   WACHTWOORD, gelijk, maakSessie, ingelogd, SESSIE_COOKIE, SESSIE_UREN, zelfdeSite, ip,

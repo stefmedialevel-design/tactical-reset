@@ -2,6 +2,8 @@
   De persoonlijke klantpagina. Bereikbaar via /k/<geheime-link> (zie vercel.json).
     GET               → de pagina
     GET  &factuur=1   → de factuur als PDF
+    GET  &paklijst=1  → de paklijst als PDF
+    POST {formulier:"periode", periode:<id>}                                         → periode kiezen
     POST {soort:"vlucht", heenNr, heenDatum, heenTijd, terugNr, terugDatum, terugTijd} → vluchten doorgeven
     POST {soort:"factuur", bedrijf|tav, straat, postcode, ...}                      → factuurgegevens invullen
   Geen wachtwoord: de link zelf is de sleutel (192 bits, niet te raden).
@@ -10,7 +12,7 @@ const K = require("./_lib/kern");
 const F = require("./_lib/factuur");
 const { esc } = K;
 // Ophogen bij elke wijziging in css/klant.css of js/klant.js, zodat browsers de nieuwe versie laden.
-const VERSIE = "5";
+const VERSIE = "6";
 
 module.exports = async function handler(req, res) {
   K.priveHeaders(res);
@@ -26,7 +28,19 @@ module.exports = async function handler(req, res) {
     if (!K.zelfdeSite(req)) return meld(403, "Dit verzoek is geweigerd. Ververs de pagina en probeer het opnieuw.");
     const b = K.leesBody(req);
     try {
-      if (b.formulier === "factuur") {
+      if (b.formulier === "periode") {
+        if (!K.onderdelen(klant).periode) return meld(403, "Inschrijven staat voor jou nog niet open.");
+        if (klant.periode?.bevestigd) return meld(409, "Je periode staat vast. Wil je toch wisselen? Mail of bel me even.");
+        const periodes = await K.leesPeriodes();
+        const p = periodes.find((x) => x.id === String(b.periode || ""));
+        if (!p || p.start <= K.vandaag()) return meld(400, "Kies een van de periodes.");
+        const bezet = K.bezetting(await K.alleKlanten(), klant.id)[p.id] || 0;
+        if (p.plekken && bezet >= p.plekken) return meld(409, "Deze periode is net vol geraakt. Kies een andere, of mail me.");
+        klant.periode = { id: p.id, start: p.start, eind: p.eind, gekozen: new Date().toISOString(), bevestigd: false };
+        klant.aankomst = p.start;
+        klant.vertrek = p.eind;
+      } else if (b.formulier === "factuur") {
+        if (!K.onderdelen(klant).factuur) return meld(403, "De factuur staat nog niet voor je klaar.");
         // Na uitgifte staat de factuur vast; wijzigen gaat dan via Stephen.
         if (F.compleet(klant.factuur) || klant.factuur?.heeftPdf) return meld(409, "Je factuur is al aangemaakt. Klopt er iets niet? Mail het me, dan pas ik het aan.");
         const g = F.schoneGegevens(b, K);
@@ -34,6 +48,7 @@ module.exports = async function handler(req, res) {
         klant.factuur = { ...(klant.factuur || {}), ...g, door: "klant" };
         await F.geefUit(klant, K);
       } else {
+        if (!K.onderdelen(klant).vlucht) return meld(403, "Vluchtgegevens doorgeven staat nog niet open.");
         const v = K.schoneVlucht(b, "klant");
         if (!K.vluchtCompleet(v)) return meld(400, "Vul het vluchtnummer, de datum en de landingstijd van je heenvlucht in.");
         klant.vlucht = v;
@@ -50,7 +65,16 @@ module.exports = async function handler(req, res) {
 
   if (req.method !== "GET") return res.status(405).end();
 
+  if (req.query.paklijst) {
+    if (!K.onderdelen(klant).paklijst) return fout(res, 404, "Er staat nog geen paklijst klaar.", token);
+    const pdf = await maakPaklijstPdf(klant);
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Content-Disposition", `attachment; filename="Paklijst-TacticalReset.pdf"`);
+    return res.status(200).send(pdf);
+  }
+
   if (req.query.factuur) {
+    if (!K.onderdelen(klant).factuur) return fout(res, 404, "Er staat nog geen factuur klaar.", token);
     // Eigen geüploade PDF gaat voor; anders maken we hem uit de gegevens.
     const geupload = klant.factuur?.heeftPdf ? await K.redis("GET", `klant:${klant.id}:factuur`) : null;
     let pdf;
@@ -65,7 +89,11 @@ module.exports = async function handler(req, res) {
 
   res.setHeader("Content-Type", "text/html; charset=utf-8");
   res.setHeader("Content-Security-Policy", CSP);
-  return res.status(200).send(pagina(klant, token));
+  let periodes = [], bezet = {};
+  if (K.onderdelen(klant).periode && !klant.periode?.bevestigd) {
+    try { periodes = await K.leesPeriodes(); bezet = K.bezetting(await K.alleKlanten(), klant.id); } catch (e) { console.error(e); }
+  }
+  return res.status(200).send(pagina(klant, token, periodes, bezet));
 };
 
 const CSP = "default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
@@ -99,15 +127,16 @@ function fout(res, status, bericht, terug) {
 }
 
 
-function pagina(k, token) {
+function pagina(k, token, periodes = [], bezet = {}) {
   const f = K.fase(k);
+  const o = K.onderdelen(k);
   const naam = esc(k.voornaam || "");
   const vlucht = k.vlucht || {};
   const vluchtKlaar = K.vluchtCompleet(vlucht);
   const fac = k.factuur || {};
   const intake = k.intake || {};
   const factuurUrl = `/k/${token}?factuur=1`;
-  const heeftFactuur = !!(fac.heeftPdf || F.compleet(fac));
+  const heeftFactuur = o.factuur && !!(fac.heeftPdf || F.compleet(fac));
   const totaal = F.compleet(fac) ? F.geld(F.bedragen(fac).totaal) : "";
   const verval = F.vervaldatum(fac);
   const blokken = [];
@@ -133,17 +162,19 @@ function pagina(k, token) {
       return `<li class="${geweest ? "is-klaar" : ""}"><span class="kp-nr">${i + 1}</span><div><strong>${wanneer}</strong>${s.waar ? `<span class="kp-sub">${esc(s.waar)}</span>` : ""}${geweest ? `<span class="kp-sub">Geweest</span>` : ""}</div></li>`;
     }).join("")}</ol>`;
   };
-  if (f === "nazorg") blokken.push(blok("Je 3 sessies", sessieLijst()));
-  const nazorgVooraf = f !== "nazorg" && sessies.some((s) => K.geldigeDatum(s.datum));
+  if (o.nazorg && f === "nazorg") blokken.push(blok("Je 3 sessies", sessieLijst()));
+  const nazorgVooraf = o.nazorg && f !== "nazorg" && sessies.some((s) => K.geldigeDatum(s.datum));
 
 
   /* Data */
-  if (f !== "nazorg") {
+  const periodeOpen = o.periode && !k.periode?.bevestigd && f === "voorbereiding";
+  const heeftData = K.geldigeDatum(k.aankomst) || K.geldigeDatum(k.vertrek);
+  if (f !== "nazorg" && heeftData) {
     const rijen = [];
     if (k.aankomst) rijen.push(["Aankomst", `${esc(K.datumLang(k.aankomst))}`]);
     rijen.push(["Ophalen", `${k.ophaaltijd ? esc(k.ophaaltijd) + " uur, " : vluchtKlaar ? `na je landing om ${esc(vlucht.heenTijd)} uur, ` : ""}${esc(k.ophaalplek || "Aankomsthal, luchthaven Alicante-Elche (ALC)")}<span class="kp-sub">Ik sta er als je landt.</span>`]);
     if (k.vertrek) rijen.push(["Vertrek", `${esc(K.datumLang(k.vertrek))}${k.terugtijd ? `<span class="kp-sub">Ik breng je om ${esc(k.terugtijd)} uur naar de luchthaven.</span>` : ""}`]);
-    if (vluchtKlaar) rijen.push(["Je vlucht", `${esc(vluchtRegel(vlucht.heenNr, vlucht.heenDatum, "landt", vlucht.heenTijd))}${vlucht.terugNr ? "<br>" + esc(vluchtRegel(vlucht.terugNr, vlucht.terugDatum, "vertrekt", vlucht.terugTijd)) : ""}
+    if (o.vlucht && vluchtKlaar) rijen.push(["Je vlucht", `${esc(vluchtRegel(vlucht.heenNr, vlucht.heenDatum, "landt", vlucht.heenTijd))}${vlucht.terugNr ? "<br>" + esc(vluchtRegel(vlucht.terugNr, vlucht.terugDatum, "vertrekt", vlucht.terugTijd)) : ""}
       <details class="kp-wijzig"><summary>Wijzigen</summary>${vluchtForm(k, token, "Opslaan")}</details>`]);
     blokken.push(blok("Data", `<dl class="kp-data">${rijen.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join("")}</dl>`));
   }
@@ -151,14 +182,38 @@ function pagina(k, token) {
   /* Nog te doen: maximaal 3 */
   if (f === "voorbereiding") {
     const taken = [];
-    taken.push({
+    if (o.periode) {
+      const gekozen = k.periode && k.periode.id;
+      taken.push({
+        klaar: !!gekozen,
+        titel: gekozen ? "Periode gekozen" : "Kies je periode",
+        uitleg: gekozen
+          ? `${esc(K.datumKort(k.periode.start))} tot en met ${esc(K.datumKort(k.periode.eind))}. ${k.periode.bevestigd ? "Staat vast." : "Ik bevestig hem zo snel mogelijk."}`
+          : "Welke week past jou? Je kiest uit de periodes die nog open zijn.",
+        extra: periodeOpen ? (gekozen ? `<details class="kp-wijzig"><summary>Andere periode kiezen</summary>${periodeForm(k, token, periodes, bezet)}</details>` : periodeForm(k, token, periodes, bezet)) : "",
+      });
+    }
+    if (o.intake && (intake.link || intake.ingevuld)) taken.push({
+      klaar: !!intake.ingevuld,
+      titel: "Intakevragenlijst invullen",
+      uitleg: intake.ingevuld ? "Ontvangen. Dank je." : `Zo kan ik de week op jou afstemmen. <a href="${esc(intake.link)}" target="_blank" rel="noopener noreferrer">Vragenlijst openen</a>`,
+    });
+    if (o.vlucht && heeftData) taken.push({
       klaar: vluchtKlaar,
       titel: "Vlucht doorgeven",
       uitleg: vluchtKlaar ? "Ontvangen. Dank je." : "Dan weet ik precies wanneer ik je ophaal.",
       extra: vluchtKlaar ? "" : invullen(vluchtForm(k, token, "Doorgeven")),
     });
+    if (o.sportkeuring) taken.push({
+      klaar: !!k.sportkeuring?.ontvangen,
+      titel: "Sportkeuring laten doen",
+      uitleg: k.sportkeuring?.ontvangen ? "Ontvangen. Dank je."
+        : `Laat een sportarts het formulier invullen en mail het als scan of foto naar <a href="mailto:${esc(K.CONTACT.email)}">${esc(K.CONTACT.email)}</a>.`,
+      extra: k.sportkeuring?.ontvangen ? "" : `<a class="kp-knop kp-knop--rand kp-knop--klein" href="/downloads/sportkeuringsformulier.pdf" download>Download formulier (PDF)</a>`,
+    });
     // Eén taak voor de factuur, in twee stappen: eerst gegevens, dan betalen.
-    if (!heeftFactuur) taken.push({
+    if (!o.factuur) { /* staat uit */ }
+    else if (!heeftFactuur) taken.push({
       klaar: false,
       titel: "Factuurgegevens invullen",
       uitleg: "Op wiens naam komt de factuur? Daarna staat hij direct voor je klaar.",
@@ -169,21 +224,17 @@ function pagina(k, token) {
       titel: "Factuur betalen",
       uitleg: fac.betaald ? "Betaald. Dank je." : `${totaal ? esc(totaal) + " overmaken" : "Overmaken"}${verval ? ` vóór ${esc(K.datumKort(verval))}` : ""}. <a href="#factuur">Betaalgegevens</a>`,
     });
-    if (intake.link || intake.ingevuld) taken.push({
-      klaar: !!intake.ingevuld,
-      titel: "Intakevragenlijst invullen",
-      uitleg: intake.ingevuld ? "Ontvangen. Dank je." : `Zo kan ik de week op jou afstemmen. <a href="${esc(intake.link)}" target="_blank" rel="noopener noreferrer">Vragenlijst openen</a>`,
-    });
     const open = taken.filter((t) => !t.klaar).length;
-    blokken.push(blok(open ? "Nog te doen" : "Alles is geregeld", `${open ? "" : `<p class="kp-rust">Jij hoeft niets meer te doen. Tot in Alicante.</p>`}
+    if (taken.length) blokken.push(blok(open ? "Nog te doen" : "Alles is geregeld", `${open ? "" : `<p class="kp-rust">Jij hoeft niets meer te doen. Tot in Alicante.</p>`}
       <ul class="kp-taken">${taken.map((t) => `<li class="${t.klaar ? "is-klaar" : ""}"><span class="kp-vink" aria-hidden="true"></span><div><strong>${t.titel}</strong><span class="kp-sub">${t.uitleg}</span>${t.extra || ""}</div><span class="kp-sr">${t.klaar ? "(gedaan)" : "(open)"}</span></li>`).join("")}</ul>`));
   }
 
   /* Paklijst */
-  if (f === "voorbereiding") {
+  if (o.paklijst && f === "voorbereiding") {
     const items = String(k.paklijst || K.STANDAARD_PAKLIJST).split("\n").map((s) => s.trim()).filter(Boolean).slice(0, 30);
     blokken.push(blok("Paklijst", `<ul class="kp-pak" data-paklijst="${esc(k.id)}">${items.map((it, i) => `<li><label><input type="checkbox" data-i="${i}"><span>${esc(it)}</span></label></li>`).join("")}</ul>
-      <p class="kp-klein">Eten, drinken en verblijf zijn geregeld. Twijfel je? Laat het thuis.</p>`));
+      <p class="kp-klein">Eten, drinken en verblijf zijn geregeld. Twijfel je? Laat het thuis.</p>
+      <p><a class="kp-knop kp-knop--rand kp-knop--klein" href="/k/${token}?paklijst=1">Download paklijst (PDF)</a></p>`));
   }
 
   /* Al geplande nazorg: rustig onderaan, zodat de klant de data kan vastzetten */
@@ -275,6 +326,50 @@ function factuurForm(k, token) {
     </div>
     <p class="kp-klein">Na het opslaan maak ik je factuur direct aan. Klopt er daarna iets niet, mail het me, dan pas ik het aan.</p>
     <button class="kp-knop" type="submit">Factuur aanmaken</button><p class="kp-melding" data-melding role="status"></p></form>`;
+}
+
+function periodeForm(k, token, periodes, bezet) {
+  const nu = K.vandaag();
+  const open = periodes.filter((p) => p.start > nu);
+  if (!open.length) return `<p class="kp-klein">Er staan nog geen nieuwe periodes open. Ik laat het je weten zodra dat zo is.</p>`;
+  const keuzes = open.map((p) => {
+    const vol = p.plekken && (bezet[p.id] || 0) >= p.plekken;
+    const over = p.plekken ? p.plekken - (bezet[p.id] || 0) : 0;
+    const nu = k.periode && k.periode.id === p.id;
+    const sub = vol ? "Vol" : p.plekken && over <= 2 ? `Nog ${over} ${over === 1 ? "plek" : "plekken"}` : "";
+    return `<label class="${vol ? "is-vol" : ""}"><input type="radio" name="periode" value="${esc(p.id)}" ${nu ? "checked" : ""} ${vol && !nu ? "disabled" : ""} required>
+      <span><strong>${esc(K.datumKort(p.start))} – ${esc(K.datumKort(p.eind))} ${esc(p.start.slice(0, 4))}</strong>${p.notitie ? `<small>${esc(p.notitie)}</small>` : ""}${sub ? `<small>${sub}</small>` : ""}</span></label>`;
+  }).join("");
+  return `<form class="kp-vlucht kp-periodes" data-vlucht action="/k/${token}" method="post">
+    <input type="hidden" name="formulier" value="periode">
+    <div class="kp-periodelijst" role="radiogroup" aria-label="Periodes">${keuzes}</div>
+    <button class="kp-knop" type="submit">Deze periode kiezen</button><p class="kp-melding" data-melding role="status"></p></form>`;
+}
+
+function maakPaklijstPdf(k) {
+  const PDFDocument = require("pdfkit");
+  const path = require("path");
+  const MAP = path.join(__dirname, "_lib", "factuur");
+  const items = String(k.paklijst || K.STANDAARD_PAKLIJST).split("\n").map((s) => s.trim()).filter(Boolean).slice(0, 30);
+  const doc = new PDFDocument({ size: "A4", margin: 56, info: { Title: "Paklijst The Tactical RESET", Author: "The Tactical RESET" } });
+  ["BarlowCondensed-700", "Inter-400", "Inter-600"].forEach((n) => doc.registerFont(n, path.join(MAP, n + ".ttf")));
+  const delen = [];
+  doc.on("data", (d) => delen.push(d));
+  const klaar = new Promise((r) => doc.on("end", () => r(Buffer.concat(delen))));
+  doc.image(path.join(MAP, "logo.png"), 56, 48, { width: 42 });
+  doc.font("BarlowCondensed-700").fontSize(30).fillColor("#111111").text("PAKLIJST", 56, 110);
+  const periode = k.aankomst && k.vertrek ? `${K.datumKort(k.aankomst)} tot en met ${K.datumKort(k.vertrek)}, Costa Blanca` : "Costa Blanca";
+  doc.font("Inter-400").fontSize(11).fillColor("#555555").text(`${k.voornaam ? k.voornaam + " · " : ""}${periode}`, 56, 148);
+  let y = 190;
+  items.forEach((it) => {
+    doc.lineWidth(1).strokeColor("#B9A27A").rect(56, y + 1, 11, 11).stroke();
+    doc.font("Inter-400").fontSize(12).fillColor("#111111").text(it, 80, y, { width: 440 });
+    y = doc.y + 10;
+  });
+  doc.font("Inter-400").fontSize(10).fillColor("#555555").text("Eten, drinken en verblijf zijn geregeld. Twijfel je? Laat het thuis.", 56, y + 14, { width: 480 });
+  doc.text(`Vragen? ${K.CONTACT.email}`, 56, doc.y + 4);
+  doc.end();
+  return klaar;
 }
 
 function blok(titel, inhoud) {

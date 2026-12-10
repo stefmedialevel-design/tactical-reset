@@ -5,6 +5,7 @@
   var form = $("[data-form]");
   var huidig = null;        // de klant die open staat
   var standaardPak = "", volgendNummer = "";
+  var DELEN = {}, periodes = [], bezetting = {};
 
   function toon(naam) {
     if (naam !== "statistieken") stopVerversen();
@@ -48,6 +49,11 @@
     api({ actie: "lijst" }).then(function (d) {
       standaardPak = d.paklijst;
       volgendNummer = d.volgendNummer;
+      DELEN = d.onderdelen || {};
+      periodes = d.periodes || [];
+      bezetting = d.bezetting || {};
+      tekenOnderdelen();
+      tekenPeriodes();
       var ul = $("[data-lijst]");
       ul.innerHTML = d.klanten.length ? "" : '<li><span class="kp-sub">Nog geen klanten.</span></li>';
       d.klanten.forEach(function (k) {
@@ -55,6 +61,8 @@
         li.innerHTML = '<div><strong>' + esc(k.voornaam + " " + (k.achternaam || "")) + '</strong><span class="bh-fase">' + FASE[k.fase] + '</span>' +
           '<span class="kp-sub">' + (k.aankomst ? datum(k.aankomst) + " tot " + datum(k.vertrek) : "Nog geen data") +
           " · " + (k.vlucht && k.vlucht.heenNr ? "vlucht " + esc(k.vlucht.heenNr) + " landt " + esc(k.vlucht.heenTijd) : "vlucht nog niet doorgegeven") +
+          (k.onderdelen && k.onderdelen.periode && !k.periode ? " · kiest nog een periode" : "") +
+          (k.onderdelen && k.onderdelen.sportkeuring ? " · sportkeuring " + (k.sportkeuring && k.sportkeuring.ontvangen ? "ontvangen" : "open") : "") +
           " · factuur " + (!k.factuur || !k.factuur.nummer ? "wacht op gegevens" : k.factuur.betaald ? esc(k.factuur.nummer) + " betaald" : esc(k.factuur.nummer) + " open") + "</span></div>" +
           '<div class="bh-knoppen"><button class="kp-knop kp-knop--rand" type="button">Kopieer link</button><button class="kp-knop" type="button">Open</button></div>';
         var knoppen = li.querySelectorAll("button");
@@ -97,6 +105,12 @@
       else el.value = v == null ? "" : v;
     });
     if (!k || !k.paklijst) veld("paklijst").value = standaardPak;
+    // Onderdelen: wat de server als geldend teruggeeft, of de standaard voor een nieuwe klant
+    Object.keys(DELEN).forEach(function (n) {
+      var el = veld("onderdelen." + n);
+      if (el) el.checked = k && k.onderdelen ? !!k.onderdelen[n] : !!DELEN[n].standaard;
+    });
+    vulPeriodeKeuze(k);
     veld("factuur.nummer").placeholder = "Automatisch (" + volgendNummer + ")";
     rekenTotaal();
   }
@@ -194,6 +208,73 @@
   $("[data-verwijder]").addEventListener("click", function () {
     if (!confirm("Klant " + huidig.voornaam + " en alle gegevens definitief verwijderen?")) return;
     api({ actie: "verwijderen", id: huidig.id }).then(laadLijst).catch(function (err) { melding("klant", err.message); });
+  });
+
+
+  /* ---------- Onderdelen en periodes ---------- */
+  var kortDatum = function (d) { return d ? new Date(d + "T12:00:00").toLocaleDateString("nl-NL", { day: "numeric", month: "short" }) : "?"; };
+  function tekenOnderdelen() {
+    var doos = $("[data-onderdelen]");
+    if (doos.childElementCount) return;
+    Object.keys(DELEN).forEach(function (n) {
+      var l = document.createElement("label");
+      l.innerHTML = '<input type="checkbox" name="onderdelen.' + esc(n) + '"><strong>' + esc(DELEN[n].naam) + '</strong><small>' + esc(DELEN[n].uitleg) + "</small>";
+      doos.appendChild(l);
+    });
+  }
+  function periodeTekst(p) { return kortDatum(p.start) + " – " + kortDatum(p.eind) + " " + p.start.slice(0, 4) + (p.notitie ? " · " + p.notitie : ""); }
+  function vulPeriodeKeuze(k) {
+    var sel = $("[data-periodekeuze]");
+    sel.innerHTML = '<option value="">Geen periode</option>';
+    var gekozen = k && k.periode;
+    var lijst = periodes.slice();
+    if (gekozen && !lijst.some(function (p) { return p.id === gekozen.id; })) lijst.unshift({ id: gekozen.id, start: gekozen.start, eind: gekozen.eind, notitie: "verwijderde periode" });
+    lijst.forEach(function (p) {
+      var o = document.createElement("option");
+      var bezet = bezetting[p.id] || 0;
+      o.value = p.id;
+      o.textContent = periodeTekst(p) + (p.plekken ? " (" + bezet + "/" + p.plekken + ")" : "");
+      sel.appendChild(o);
+    });
+    sel.value = gekozen ? gekozen.id : "";
+    veld("periode.bevestigd").checked = !!(gekozen && gekozen.bevestigd);
+  }
+  function periodeRij(p) {
+    var div = document.createElement("div");
+    div.className = "bh-periode";
+    div.dataset.id = p.id || "";
+    div.innerHTML = '<label class="kp-veld">Van<input type="date" data-v="start" value="' + esc(p.start || "") + '"></label>' +
+      '<label class="kp-veld">Tot en met<input type="date" data-v="eind" value="' + esc(p.eind || "") + '"></label>' +
+      '<label class="kp-veld">Plekken<input type="number" min="0" max="99" data-v="plekken" value="' + esc(p.plekken || "") + '"></label>' +
+      '<label class="kp-veld">Notitie voor de klant<input maxlength="80" data-v="notitie" value="' + esc(p.notitie || "") + '" placeholder="Bijv. Pasen"></label>' +
+      '<button class="bh-tekstknop bh-rood" type="button">Weg</button>' +
+      (p.id ? '<p class="bh-periode__bezet">' + (bezetting[p.id] || 0) + " klant(en) gekozen" + "</p>" : "");
+    div.querySelector("button").addEventListener("click", function () { div.remove(); });
+    return div;
+  }
+  function tekenPeriodes() {
+    var doos = $("[data-periodes]");
+    doos.innerHTML = periodes.length ? "" : '<p class="kp-klein">Nog geen periodes.</p>';
+    periodes.forEach(function (p) { doos.appendChild(periodeRij(p)); });
+  }
+  $("[data-periodeplus]").addEventListener("click", function () {
+    var doos = $("[data-periodes]");
+    if (!doos.querySelector(".bh-periode")) doos.innerHTML = "";
+    doos.appendChild(periodeRij({}));
+  });
+  $("[data-periodesopslaan]").addEventListener("click", function () {
+    var lijst = Array.prototype.map.call(document.querySelectorAll(".bh-periode"), function (r) {
+      var p = { id: r.dataset.id };
+      r.querySelectorAll("[data-v]").forEach(function (i) { p[i.dataset.v] = i.value; });
+      return p;
+    });
+    var fout = lijst.filter(function (p) { return !p.start || !p.eind || p.eind < p.start; }).length;
+    var meld = function (t) { $("[data-periodemelding]").textContent = t; };
+    if (fout) return meld("Vul bij elke periode een begin- en einddatum in (einde na begin).");
+    meld("Opslaan...");
+    api({ actie: "periodes", periodes: lijst }).then(function (d) {
+      periodes = d.periodes; tekenPeriodes(); meld("Opgeslagen: " + periodes.length + " periode(s).");
+    }).catch(function (e) { meld(e.message); });
   });
 
   /* ---------- Statistieken (zie api/meten.js) ---------- */

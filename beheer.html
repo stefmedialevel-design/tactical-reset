@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/klant.css?v=5">
-  <link rel="stylesheet" href="css/beheer.css?v=8">
+  <link rel="stylesheet" href="css/beheer.css?v=9">
 </head>
 <body>
 <header class="kp-top"><div class="kp-wrap kp-wrap--breed">
@@ -44,6 +44,17 @@
     <p class="kp-melding" data-melding role="status"></p>
     <ul class="bh-lijst" data-lijst></ul>
     <p class="kp-klein">Verwijder een klant als de nazorg klaar is. Dan zijn alle gegevens en de link direct weg.</p>
+
+    <details class="bh-backup bh-periodes" data-periodeblok>
+      <summary>Periodes (inschrijven)</summary>
+      <p class="kp-klein">Dit zijn de weken waaruit klanten kunnen kiezen als "Periode kiezen" bij hen aan staat. Plekken leeg of 0 = geen maximum. Periodes die al begonnen zijn, ziet de klant niet meer.</p>
+      <div data-periodes></div>
+      <div class="bh-knoppen">
+        <button class="kp-knop kp-knop--rand" type="button" data-periodeplus>Periode toevoegen</button>
+        <button class="kp-knop" type="button" data-periodesopslaan>Periodes opslaan</button>
+      </div>
+      <p class="kp-melding" data-periodemelding role="status"></p>
+    </details>
 
     <details class="bh-backup">
       <summary>Backups</summary>
@@ -116,7 +127,16 @@
         </div>
       </fieldset>
 
+      <fieldset><legend>Wat ziet de klant?</legend>
+        <p class="kp-klein" style="margin:0">Zet per onderdeel aan wat de klant nu op zijn pagina ziet. Je kunt het later altijd aan- of uitzetten. Gegevens blijven bewaard als je iets uitzet.</p>
+        <div class="bh-onderdelen" data-onderdelen></div>
+      </fieldset>
+
       <fieldset><legend>Data</legend>
+        <div class="bh-rij3">
+          <label class="kp-veld">Periode<select name="periode.id" data-periodekeuze><option value="">Geen periode</option></select></label>
+          <label class="bh-vink bh-vink--onder"><input type="checkbox" name="periode.bevestigd"> Periode bevestigd (klant kan niet meer wisselen)</label>
+        </div>
         <div class="bh-rij3">
           <label class="kp-veld">Aankomst<input name="aankomst" type="date"></label>
           <label class="kp-veld">Ophaaltijd<input name="ophaaltijd" type="time"></label>
@@ -174,6 +194,12 @@
         <label class="bh-vink"><input type="checkbox" name="intake.ingevuld"> De klant heeft de vragenlijst ingevuld</label>
       </fieldset>
 
+      <fieldset><legend>Sportkeuring</legend>
+        <p class="kp-klein" style="margin:0">Staat "Sportkeuring" aan, dan downloadt de klant het keuringsformulier en mailt hij het ingevuld naar je terug. Vink hieronder aan zodra je het hebt.</p>
+        <label class="bh-vink"><input type="checkbox" name="sportkeuring.ontvangen"> Ingevuld keuringsformulier ontvangen</label>
+        <a class="bh-tekstknop" href="/downloads/sportkeuringsformulier.pdf" target="_blank" rel="noopener">Formulier bekijken</a>
+      </fieldset>
+
       <fieldset><legend>Paklijst</legend>
         <label class="kp-veld">Eén item per regel<textarea name="paklijst" rows="10"></textarea></label>
       </fieldset>
@@ -196,6 +222,6 @@
     </div>
   </section>
 </main>
-<script src="js/beheer.js?v=8" defer></script>
+<script src="js/beheer.js?v=9" defer></script>
 </body>
 </html>
