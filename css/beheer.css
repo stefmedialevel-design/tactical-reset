@@ -106,3 +106,6 @@
 @media (max-width: 44rem) { .bh-onderdelen { grid-template-columns:1fr; } .bh-periode { grid-template-columns:1fr 1fr; } }
 .bh-periodes label.kp-veld { display:grid; margin:0; }
 .bh-onderdelen input, .bh-vink input { padding:0; }
+.bh-aanbod [data-aanbod] { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:.3rem 1.2rem; margin-top:.5rem; }
+.bh-aanbod small { color:var(--muted); }
+@media (max-width: 44rem) { .bh-aanbod [data-aanbod] { grid-template-columns:1fr; } }

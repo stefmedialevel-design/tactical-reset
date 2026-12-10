@@ -63,4 +63,33 @@
       });
     });
   });
+
+  // Kalender: één maand tegelijk, met pijlen. Gekozen periode oplichten.
+  document.querySelectorAll("[data-kalender]").forEach(function (kal) {
+    var maanden = kal.querySelectorAll("[data-maand]");
+    var form = kal.closest("form");
+    var gekozen = kal.querySelector(".is-gekozen");
+    var nu = gekozen ? Number(gekozen.closest("[data-maand]").dataset.maand) : 0;
+    kal.classList.add("is-js");
+    function toon(i) {
+      nu = Math.max(0, Math.min(maanden.length - 1, i));
+      maanden.forEach(function (m, j) { m.hidden = j !== nu; });
+      maanden[nu].querySelector("[data-vorige]").disabled = nu === 0;
+      maanden[nu].querySelector("[data-volgende]").disabled = nu === maanden.length - 1;
+    }
+    kal.querySelectorAll("[data-vorige]").forEach(function (b) { b.addEventListener("click", function () { toon(nu - 1); }); });
+    kal.querySelectorAll("[data-volgende]").forEach(function (b) { b.addEventListener("click", function () { toon(nu + 1); }); });
+    function licht() {
+      var r = form.querySelector("input[name=periode]:checked");
+      kal.querySelectorAll("[data-p]").forEach(function (d) { d.classList.toggle("is-gekozen", !!r && d.dataset.p === r.value); });
+    }
+    form.querySelectorAll("input[name=periode]").forEach(function (r) {
+      r.addEventListener("change", function () {
+        licht();
+        var dag = kal.querySelector('[data-p="' + r.value + '"]');
+        if (dag) toon(Number(dag.closest("[data-maand]").dataset.maand));
+      });
+    });
+    toon(nu);
+  });
 })();
