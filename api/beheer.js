@@ -41,12 +41,12 @@ module.exports = async function handler(req, res) {
       case "lijst": {
         const ids = (await K.redis("SMEMBERS", "klanten")) || [];
         const klanten = (await Promise.all(ids.map(K.klantOpId))).filter(Boolean);
-        klanten.forEach((k) => { k.fase = K.fase(k); k.onderdelen = K.onderdelen(k); });
+        klanten.forEach((k) => { k.fase = K.fase(k); k.onderdelen = K.onderdelen(k); k.sportkeuring = { ...(k.sportkeuring || {}), status: K.keuringStatus(k) }; });
         klanten.sort((a, c) => String(c.aankomst || "9").localeCompare(String(a.aankomst || "9")));
         const jaar = K.vandaag().slice(0, 4);
         const volgendNummer = F.volgendNummer(klanten, jaar, await F.teller(K, jaar));
         const periodes = await K.leesPeriodes();
-        return res.status(200).json({ klanten, paklijst: K.STANDAARD_PAKLIJST, volgendNummer, prijs: F.PRIJS_STANDAARD, periodes, bezetting: K.bezetting(klanten), onderdelen: K.ONDERDELEN,
+        return res.status(200).json({ klanten, paklijst: K.STANDAARD_PAKLIJST, volgendNummer, prijs: F.PRIJS_STANDAARD, periodes, bezetting: K.bezetting(klanten), onderdelen: K.ONDERDELEN, intakevragen: K.STANDAARD_INTAKEVRAGEN,
           mollie: M.aan() ? (M.testmodus() ? "test" : "live") : (process.env.MOLLIE_API_KEY ? "ongeldig" : "uit") });
       }
       case "opslaan": {
@@ -58,6 +58,11 @@ module.exports = async function handler(req, res) {
         if (!k) k = { id: K.nieuwId(), token: K.nieuwToken(), aangemaakt: new Date().toISOString() };
         const d = (v) => (K.geldigeDatum(v) ? v : "");
         const t = (v) => (/^\d{2}:\d{2}$/.test(v || "") ? v : "");
+        // Wat de klant zelf kan wijzigen, nemen we alleen over als Stephen het in zijn formulier heeft aangepast.
+        // Zo overschrijft een beheerscherm dat al even openstaat niets wat de klant intussen heeft gedaan.
+        const org = inv.origineel || {}, vooraf = JSON.parse(JSON.stringify(k));
+        const pad = (o, p) => p.split(".").reduce((x, s) => (x == null ? undefined : x[s]), o);
+        const gewijzigd = (p, norm = (x) => String(x ?? "")) => nieuw || norm(pad(inv, p)) !== norm(pad(org, p));
         Object.assign(k, {
           voornaam: K.tekst(inv.voornaam, 60),
           achternaam: K.tekst(inv.achternaam, 80),
@@ -70,10 +75,16 @@ module.exports = async function handler(req, res) {
           ophaaltijd: t(inv.ophaaltijd),
           ophaalplek: K.tekst(inv.ophaalplek, 160),
           terugtijd: t(inv.terugtijd),
-          intake: { link: /^https:\/\//.test(inv.intake?.link || "") ? K.tekst(inv.intake.link, 500) : "", ingevuld: !!inv.intake?.ingevuld, samenvatting: K.langeTekst(inv.intake?.samenvatting, 4000) },
+          intake: { link: /^https:\/\//.test(inv.intake?.link || "") ? K.tekst(inv.intake.link, 500) : "", ingevuld: !!inv.intake?.ingevuld, samenvatting: K.langeTekst(inv.intake?.samenvatting, 4000),
+            vragen: K.schoneIntakevragen(inv.intake?.vragen), gedeeld: !!inv.intake?.gedeeld },
           paklijst: String(inv.paklijst || "").split("\n").map((s) => K.tekst(s, 120)).filter(Boolean).slice(0, 30).join("\n"),
           onderdelen: Object.fromEntries(Object.keys(K.ONDERDELEN).map((n) => [n, !!inv.onderdelen?.[n]])),
-          sportkeuring: { ontvangen: !!inv.sportkeuring?.ontvangen },
+          sportkeuring: (() => {
+            // Wijzigde Stephen de status niet, dan de huidige houden: de klant kan intussen "gemaild" hebben gemeld.
+            const nu = K.keuringStatus(k), gekozen = inv.sportkeuring?.status;
+            const st = !["open", "verstuurd", "akkoord"].includes(gekozen) || gekozen === inv.keuringOrigineel ? nu : gekozen;
+            return { ...(k.sportkeuring || {}), status: st, ontvangen: st === "akkoord" };
+          })(),
           // Welke periodes deze klant mag kiezen. Leeg = alle (ook periodes die je later toevoegt).
           periodesAanbod: await (async () => {
             const alle = (await K.leesPeriodes()).map((x) => x.id);
@@ -82,9 +93,11 @@ module.exports = async function handler(req, res) {
           })(),
           sessies: [0, 1, 2].map((i) => ({ datum: d(inv.sessies?.[i]?.datum), tijd: t(inv.sessies?.[i]?.tijd), waar: K.tekst(inv.sessies?.[i]?.waar, 120) })),
         });
+        for (const veld of ["voornaam", "achternaam", "email", "telefoon", "aankomst", "vertrek"]) if (!gewijzigd(veld)) k[veld] = vooraf[veld];
         // Periode: Stephen kan hem kiezen, wissen of bevestigen. Aankomst en vertrek volgen de periode.
         const pid = String(inv.periode?.id || "");
-        if (!pid) k.periode = null;
+        if (!gewijzigd("periode.id")) { if (k.periode) k.periode.bevestigd = !!inv.periode?.bevestigd; }
+        else if (!pid) k.periode = null;
         else {
           const p = (await K.leesPeriodes()).find((x) => x.id === pid);
           if (p && k.periode?.id !== p.id) {
@@ -113,6 +126,10 @@ module.exports = async function handler(req, res) {
           const anderen = (await Promise.all(ids.filter((i) => i !== k.id).map(K.klantOpId))).filter(Boolean);
           const dubbel = anderen.find((x) => x.factuur?.nummer === k.factuur.nummer);
           if (dubbel) return res.status(409).json({ fout: `Factuurnummer ${k.factuur.nummer} staat al bij ${dubbel.voornaam || "een andere klant"}.` });
+        }
+        // Betaald (bijv. via Mollie) niet terugzetten met een verouderd scherm.
+        if (!gewijzigd("factuur.betaald", (x) => !!x)) {
+          for (const veld of ["betaald", "betaaldOp", "betaalwijze", "mollieId"]) if (vooraf.factuur && veld in vooraf.factuur) k.factuur[veld] = vooraf.factuur[veld];
         }
         await F.geefUit(k, K);
         await F.onthoudNummer(K, k.factuur.nummer);
