@@ -399,6 +399,7 @@ html[data-nav-open] .nav-toggle__bars::after { width: 1.625rem; transform: trans
   .guide__badge { right: .6rem; }
   .sticky-cta { display: flex; position: fixed; left: 1rem; right: 1rem; bottom: 1rem; z-index: 90; box-shadow: 0 12px 30px rgb(0 0 0 / .55); transition: transform .35s var(--ease), opacity .35s; }
   .sticky-cta.hide { transform: translateY(160%); opacity: 0; pointer-events: none; }
+  .cta-groot { display: none; } /* op mobiel neemt de zwevende knop het over */
   .site-footer { padding-bottom: 6.5rem; }
   .faq__answer { padding-right: 0; }
   .footer__legal { flex-direction: column; }
