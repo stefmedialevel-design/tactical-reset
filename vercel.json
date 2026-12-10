@@ -16,6 +16,11 @@
       "permanent": true
     },
     {
+      "source": "/downloads/sportkeuringsformulier.pdf",
+      "destination": "/downloads/verzoek-sportmedische-beoordeling.pdf",
+      "permanent": false
+    },
+    {
       "source": "/aanmeld-formulier",
       "destination": "/aanmelden",
       "permanent": true
@@ -56,7 +61,7 @@
       ]
     },
     {
-      "source": "/(k/.*|beheer|beheer.html|api/klant|api/beheer|api/backup)",
+      "source": "/(k/.*|beheer|beheer.html|api/klant|api/beheer|api/backup|api/aanmelding|api/mollie)",
       "headers": [
         {
           "key": "Referrer-Policy",

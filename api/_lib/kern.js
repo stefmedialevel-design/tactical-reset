@@ -164,10 +164,11 @@ const CONTACT = {
 /* ---------- Onderdelen per klant (aan/uit in beheer) ---------- */
 // Volgorde = volgorde in het portaal. Klanten van vóór deze schakelaars houden wat ze al zagen.
 const ONDERDELEN = {
+  gegevens: { naam: "Jouw gegevens", uitleg: "Naam, e-mail en telefoon, die de klant zelf kan controleren en aanpassen.", standaard: true },
   periode: { naam: "Periode kiezen", uitleg: "De klant kiest zelf een van je periodes. Aankomst en vertrek worden dan automatisch ingevuld.", standaard: false },
   intake: { naam: "Intakeformulier", uitleg: "Taak met een knop naar je online vragenlijst (link hieronder bij Intake).", standaard: true },
   vlucht: { naam: "Vluchtgegevens doorgeven", uitleg: "De klant vult zelf zijn heen- en terugvlucht in. Verschijnt zodra de data bekend zijn.", standaard: true },
-  sportkeuring: { naam: "Sportkeuring", uitleg: "Taak met het keuringsformulier om te downloaden en ingevuld terug te mailen.", standaard: false },
+  sportkeuring: { naam: "Sportkeuring", uitleg: "Taak met je brief voor de sportarts om te downloaden. De klant mailt je het advies.", standaard: false },
   paklijst: { naam: "Paklijst", uitleg: "Afvinklijst op de pagina, ook te downloaden als PDF.", standaard: true },
   factuur: { naam: "Factuur", uitleg: "Factuurgegevens invullen, online betalen en de PDF downloaden.", standaard: true },
   nazorg: { naam: "Nazorgsessies", uitleg: "De 3 sessies na de reset, zodra je ze hebt ingepland.", standaard: true },
@@ -209,7 +210,31 @@ async function alleKlanten() {
   return (await Promise.all(ids.map(klantOpId))).filter(Boolean);
 }
 
+/* ---------- Aanmeldingen (kopie van het aanmeldformulier op de website) ---------- */
+// aanmelding:<id>   JSON {id, ontvangen, status, velden:{...}, antwoorden:[[vraag, antwoord]], intake:{datum,tijd,waar}}
+// aanmeldingen      set met alle id's
+const AANMELDING_DAGEN_AFGEWEZEN = 30;
+async function aanmeldingOpId(id) {
+  if (!/^[a-f0-9]{16}$/.test(String(id))) return null;
+  const s = await redis("GET", `aanmelding:${id}`);
+  return s ? JSON.parse(s) : null;
+}
+async function bewaarAanmelding(a, ttlDagen) {
+  a.gewijzigd = new Date().toISOString();
+  if (ttlDagen) await redis("SET", `aanmelding:${a.id}`, JSON.stringify(a), "EX", ttlDagen * 86400);
+  else await redis("SET", `aanmelding:${a.id}`, JSON.stringify(a));
+}
+async function alleAanmeldingen() {
+  const ids = (await redis("SMEMBERS", "aanmeldingen")) || [];
+  const lijst = await Promise.all(ids.map(aanmeldingOpId));
+  const weg = ids.filter((_, i) => !lijst[i]); // verlopen (afgewezen na 30 dagen)
+  if (weg.length) await redis("SREM", "aanmeldingen", ...weg);
+  return lijst.filter(Boolean).sort((a, b) => String(b.ontvangen).localeCompare(String(a.ontvangen)));
+}
+const schoonTelefoon = (v) => tekst(v, 30).replace(/[^\d+ ()-]/g, "");
+
 module.exports = {
+  aanmeldingOpId, bewaarAanmelding, alleAanmeldingen, AANMELDING_DAGEN_AFGEWEZEN, schoonTelefoon,
   ONDERDELEN, onderdelen, leesPeriodes, schonePeriodes, bezetting, alleKlanten,
   redis, nieuwToken, nieuwId, geldigToken, klantOpId, klantOpToken, bewaarKlant, STANDAARD_PAKLIJST,
   vandaag, uurNu, geldigeDatum, datumLang, datumKort, fase,
