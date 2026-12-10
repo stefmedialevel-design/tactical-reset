@@ -16,6 +16,11 @@
       "permanent": true
     },
     {
+      "source": "/downloads/sportkeuringsformulier.pdf",
+      "destination": "/downloads/verzoek-sportmedische-beoordeling.pdf",
+      "permanent": false
+    },
+    {
       "source": "/aanmeld-formulier",
       "destination": "/aanmelden",
       "permanent": true
@@ -56,7 +61,7 @@
       ]
     },
     {
-      "source": "/(k/.*|beheer|beheer.html|api/klant|api/beheer|api/backup)",
+      "source": "/(k/.*|beheer|beheer.html|api/klant|api/beheer|api/backup|api/aanmelding|api/mollie)",
       "headers": [
         {
           "key": "Referrer-Policy",
@@ -82,6 +87,15 @@
         {
           "key": "Content-Security-Policy",
           "value": "default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+        }
+      ]
+    },
+    {
+      "source": "/downloads/(.*)",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
         }
       ]
     },

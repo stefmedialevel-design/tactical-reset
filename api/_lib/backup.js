@@ -1,5 +1,5 @@
 /*
-  Backup van alle klantgegevens in Upstash: klanten, links, eigen factuur-PDF's en factuurtellers.
+  Backup van alle klantgegevens in Upstash: klanten, links, eigen factuur-PDF's, factuurtellers en periodes.
   Het bestand is versleuteld met AES-256-GCM. De sleutel komt uit de Vercel-variabele BACKUP_SLEUTEL
   (minimaal 24 tekens). Zonder die sleutel is een backup onleesbaar, dus bewaar hem ook in je wachtwoordmanager.
   Andere gegevens in dezelfde database (bijv. inlogpogingen) worden niet meegenomen of aangeraakt.
@@ -9,8 +9,8 @@ const zlib = require("zlib");
 
 const SLEUTEL = process.env.BACKUP_SLEUTEL || "";
 const FORMAAT = "tactical-reset-backup";
-const PATRONEN = ["klant:*", "link:*", "factuurteller:*"];
-const SETS = ["klanten"];
+const PATRONEN = ["klant:*", "link:*", "factuurteller:*", "periodes", "aanmelding:*"];
+const SETS = ["klanten", "aanmeldingen"];
 
 const ingesteld = () => SLEUTEL.length >= 24;
 
@@ -69,15 +69,19 @@ function ontsleutel(tekst) {
 
 // Zet de backup volledig terug: huidige klantgegevens worden vervangen door die uit de backup.
 async function zetTerug(K, dump) {
-  const toegestaan = (s) => /^(klant:[a-f0-9]{16}(:factuur)?|link:[A-Za-z0-9_-]{32}|factuurteller:\d{4})$/.test(s);
+  const toegestaan = (s) => /^(klant:[a-f0-9]{16}(:factuur)?|link:[A-Za-z0-9_-]{32}|factuurteller:\d{4}|periodes|aanmelding:[a-f0-9]{16})$/.test(s);
   const nieuw = Object.entries(dump.strings).filter(([s, w]) => toegestaan(s) && typeof w === "string");
   const ids = (dump.sets.klanten || []).filter((i) => /^[a-f0-9]{16}$/.test(i));
+  const aids = (dump.sets.aanmeldingen || []).filter((i) => /^[a-f0-9]{16}$/.test(i));
   const oud = [];
   for (const p of PATRONEN) oud.push(...(await alleSleutels(K, p)));
   for (let i = 0; i < oud.length; i += 100) await K.redis("DEL", ...oud.slice(i, i + 100));
   await K.redis("DEL", ...SETS);
   for (let i = 0; i < nieuw.length; i += 20) await Promise.all(nieuw.slice(i, i + 20).map(([s, w]) => K.redis("SET", s, w)));
   if (ids.length) await K.redis("SADD", "klanten", ...ids);
+  if (aids.length) await K.redis("SADD", "aanmeldingen", ...aids);
+  // Afgewezen aanmeldingen blijven ook na terugzetten maximaal 30 dagen bewaard.
+  for (const [s, w] of nieuw) if (s.startsWith("aanmelding:") && /"status":"afgewezen"/.test(w)) await K.redis("EXPIRE", s, K.AANMELDING_DAGEN_AFGEWEZEN * 86400);
   return { klanten: ids.length, gemaakt: dump.gemaakt };
 }
 

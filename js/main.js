@@ -8,6 +8,15 @@ const FORM_ENDPOINT = "https://formspree.io/f/mgayeoob";
 // Bevestigingsmail naar de klant (zie api/bevestiging.js). Mag mislukken zonder dat de aanmelding mislukt.
 const CONFIRM_ENDPOINT = "/api/bevestiging";
 
+// Kopie voor het beheer (zie api/aanmelding.js). Mag ook mislukken: Formspree heeft hem al.
+function saveCopy(form) {
+  try {
+    const velden = [];
+    new FormData(form).forEach((v, k) => { if (typeof v === "string") velden.push([k, v]); });
+    fetch("/api/aanmelding", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ velden }) }).catch(() => {});
+  } catch (e) { /* stil negeren */ }
+}
+
 function sendConfirmation(form) {
   const f = form.elements;
   try {
@@ -32,10 +41,12 @@ function sendConfirmation(form) {
   const header = document.querySelector("[data-header]");
   const solidAlways = header.classList.contains("is-solid");
   const sticky = document.querySelector(".sticky-cta");
-  let formVisible = false;
+  const heroCta = document.querySelector("[data-hero-cta]");
+  let heroCtaVisible = !!heroCta && hasIO;
   const onScroll = () => {
     header.classList.toggle("is-solid", solidAlways || window.scrollY > 24);
-    if (sticky) sticky.classList.toggle("hide", formVisible || window.scrollY < 520);
+    // Zwevende knop (mobiel): zichtbaar zodra de aanmeldknop bovenaan uit beeld is, tot het eind van de pagina
+    if (sticky) sticky.classList.toggle("hide", heroCta ? heroCtaVisible : window.scrollY < 520);
   };
   onScroll();
   window.addEventListener("scroll", onScroll, { passive: true });
@@ -129,10 +140,9 @@ function sendConfirmation(form) {
     test.src = "img/stephen-2.webp";
   }
 
-  /* Sticky knop op mobiel verbergen zodra de aanmeldsectie in beeld is */
-  const applySection = document.getElementById("aanmelden");
-  if (hasIO && sticky && applySection) {
-    new IntersectionObserver(([e]) => { formVisible = e.isIntersecting; onScroll(); }, { threshold: 0.05 }).observe(applySection);
+  /* Zwevende knop op mobiel pas tonen als de aanmeldknop bovenaan uit beeld is */
+  if (hasIO && sticky && heroCta) {
+    new IntersectionObserver(([e]) => { heroCtaVisible = e.isIntersecting; onScroll(); }).observe(heroCta);
   }
 
   /* 7. Aanmeldformulier in 5 stappen (alleen op aanmelden.html) */
@@ -217,6 +227,7 @@ function sendConfirmation(form) {
       const res = await fetch(FORM_ENDPOINT, { method: "POST", body: new FormData(form), headers: { Accept: "application/json" } });
       if (!res.ok) throw new Error(String(res.status));
       sendConfirmation(form);
+      saveCopy(form);
       meet("verstuurd");
       if (window.trTrackLead) window.trTrackLead();
       form.hidden = true;

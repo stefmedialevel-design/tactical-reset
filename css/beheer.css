@@ -91,3 +91,31 @@
 .st-live__paginas li { font-size:.85rem; color:var(--bone); border:1px solid var(--line); padding:.3rem .6rem; }
 .st-uren { gap:3px; }
 .st-dag--nu .st-dag__balk { background:var(--gold-l); }
+/* Onderdelen per klant */
+.bh-onderdelen { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:.6rem 1.2rem; }
+.bh-onderdelen label { display:grid; grid-template-columns:auto 1fr; gap:.1rem .7rem; align-items:start; padding:.8rem .9rem; border:1px solid var(--line-s, rgba(255,255,255,.15)); cursor:pointer; }
+.bh-onderdelen input { margin-top:.2rem; width:1.1rem; height:1.1rem; accent-color:var(--gold); }
+.bh-onderdelen strong { font-weight:600; }
+.bh-onderdelen small { grid-column:2; color:var(--muted); font-size:.85rem; line-height:1.4; }
+.bh-onderdelen label:has(input:checked) { border-color:var(--gold); }
+.bh-vink--onder { align-self:end; padding-bottom:.7rem; }
+/* Periodes */
+.bh-periode { display:grid; grid-template-columns:1fr 1fr .6fr 1.4fr auto; gap:.6rem; align-items:end; margin:.6rem 0; }
+.bh-periode .kp-veld { margin:0; }
+.bh-periode__bezet { grid-column:1 / -1; margin:-.2rem 0 .4rem; color:var(--muted); font-size:.85rem; }
+@media (max-width: 44rem) { .bh-onderdelen { grid-template-columns:1fr; } .bh-periode { grid-template-columns:1fr 1fr; } }
+.bh-periodes label.kp-veld { display:grid; margin:0; }
+.bh-onderdelen input, .bh-vink input { padding:0; }
+.bh-aanbod [data-aanbod] { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:.3rem 1.2rem; margin-top:.5rem; }
+.bh-aanbod small { color:var(--muted); }
+@media (max-width: 44rem) { .bh-aanbod [data-aanbod] { grid-template-columns:1fr; } }
+/* Aanmeldingen */
+.bh-tussenkop { font:700 .85rem/1 var(--ff-d); letter-spacing:.16em; text-transform:uppercase; color:var(--gold); margin:2rem 0 .8rem; }
+.bh-label { display:inline-block; margin-left:.6rem; padding:.15rem .5rem; font:700 .7rem/1.4 var(--ff-d); letter-spacing:.12em; text-transform:uppercase; border:1px solid var(--line-s); color:var(--muted); }
+.bh-label--nieuw { border-color:var(--gold); color:var(--gold); }
+.bh-label--intake { background:var(--gold); border-color:var(--gold); color:var(--ink); }
+.bh-lijst li.is-afgewezen { opacity:.55; }
+.bh-antwoorden { display:grid; gap:.9rem; margin:1.4rem 0; }
+.bh-antwoorden dt { font:700 .75rem/1.3 var(--ff-d); letter-spacing:.12em; text-transform:uppercase; color:var(--muted); }
+.bh-antwoorden dd { margin:.2rem 0 0; white-space:pre-line; }
+.bh-stap { margin-top:1.4rem; }

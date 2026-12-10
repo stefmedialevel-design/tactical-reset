@@ -117,3 +117,41 @@ input[type=date]::-webkit-calendar-picker-indicator, input[type=time]::-webkit-c
   cursor:pointer; opacity:1;
   filter: invert(80%) sepia(17%) saturate(560%) hue-rotate(2deg) brightness(92%) contrast(88%);
 }
+/* Periode kiezen */
+.kp-periodelijst { display:grid; gap:.5rem; margin:.2rem 0 .4rem; }
+.kp-periodelijst label { position:relative; cursor:pointer; }
+.kp-periodelijst input { position:absolute; opacity:0; width:1px; height:1px; }
+.kp-periodelijst span { display:flex; flex-wrap:wrap; align-items:baseline; gap:.2rem .8rem; padding:.85rem 1rem; border:1px solid var(--line-s); }
+.kp-periodelijst strong { font:700 1.05rem/1.2 var(--ff-d); letter-spacing:.06em; text-transform:uppercase; color:#fff; }
+.kp-periodelijst small { color:var(--muted); font-size:.85rem; }
+.kp-periodelijst input:checked + span { border-color:var(--gold); box-shadow:inset 0 0 0 1px var(--gold); }
+.kp-periodelijst input:checked + span strong { color:var(--gold); }
+.kp-periodelijst input:focus-visible + span { outline:2px solid var(--gold); outline-offset:2px; }
+.kp-periodelijst .is-vol { cursor:not-allowed; opacity:.45; }
+.kp-knop--klein { min-height:2.5rem; font-size:.85rem; padding:0 1rem; margin-top:.6rem; }
+/* Kalender bij periode kiezen */
+.kp-kalender { margin:.2rem 0 .8rem; display:grid; gap:1rem; }
+.kp-maand { border:1px solid var(--line-s); padding:.8rem; max-width:22rem; }
+.kp-maand__kop { display:flex; align-items:center; justify-content:space-between; margin-bottom:.5rem; }
+.kp-maand__kop strong { font:700 1rem/1 var(--ff-d); letter-spacing:.12em; text-transform:uppercase; color:#fff; }
+.kp-maand__pijl { display:none; width:2.2rem; height:2.2rem; background:none; border:1px solid var(--line-s); color:#fff; font-size:1.2rem; cursor:pointer; }
+.kp-maand__pijl:disabled { opacity:.25; cursor:default; }
+.kp-kalender.is-js .kp-maand__pijl { display:inline-flex; align-items:center; justify-content:center; }
+.kp-maand__dagen { display:grid; grid-template-columns:repeat(7, 1fr); gap:2px 0; text-align:center; font-size:.9rem; }
+.kp-maand__dagen > span:nth-child(-n+7) { font:700 .7rem/1.6 var(--ff-d); letter-spacing:.12em; text-transform:uppercase; color:var(--muted); }
+.kp-maand__dagen > * { padding:.45rem 0; color:var(--muted); }
+.kp-maand__dagen .is-periode { color:#fff; background:rgba(201,180,140,.16); cursor:pointer; }
+.kp-maand__dagen .is-begin { border-radius:999px 0 0 999px; }
+.kp-maand__dagen .is-eind { border-radius:0 999px 999px 0; }
+.kp-maand__dagen .is-periode:hover { background:rgba(201,180,140,.32); }
+.kp-maand__dagen .is-gekozen { background:var(--gold); color:var(--ink); font-weight:600; }
+.kp-maand__dagen .is-vol { background:none; color:var(--muted); text-decoration:line-through; opacity:.5; cursor:not-allowed; }
+/* Aanspreekpunt */
+.kp-contact--groot { display:grid; grid-template-columns:96px 1fr; gap:1.2rem; align-items:start; }
+.kp-contact__foto { width:96px; height:96px; object-fit:cover; border-radius:50%; border:1px solid var(--line-s); }
+.kp-contact__tekst { color:var(--muted); margin:.4rem 0 .2rem; }
+.kp-contact__knoppen { display:flex; flex-wrap:wrap; gap:.5rem; }
+.kp-contact__knoppen .kp-knop { margin-top:.4rem; }
+@media (max-width: 30rem) { .kp-contact--groot { grid-template-columns:1fr; } }
+.kp-melding--rust { margin-top:1rem; padding:.8rem 1rem; border-left:2px solid var(--gold); color:#fff; }
+.kp-mollie { margin:0 0 .4rem; }

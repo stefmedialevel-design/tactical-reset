@@ -40,11 +40,12 @@ module.exports = async function handler(req, res) {
       case "lijst": {
         const ids = (await K.redis("SMEMBERS", "klanten")) || [];
         const klanten = (await Promise.all(ids.map(K.klantOpId))).filter(Boolean);
-        klanten.forEach((k) => (k.fase = K.fase(k)));
+        klanten.forEach((k) => { k.fase = K.fase(k); k.onderdelen = K.onderdelen(k); });
         klanten.sort((a, c) => String(c.aankomst || "9").localeCompare(String(a.aankomst || "9")));
         const jaar = K.vandaag().slice(0, 4);
         const volgendNummer = F.volgendNummer(klanten, jaar, await F.teller(K, jaar));
-        return res.status(200).json({ klanten, paklijst: K.STANDAARD_PAKLIJST, volgendNummer, prijs: F.PRIJS_STANDAARD });
+        const periodes = await K.leesPeriodes();
+        return res.status(200).json({ klanten, paklijst: K.STANDAARD_PAKLIJST, volgendNummer, prijs: F.PRIJS_STANDAARD, periodes, bezetting: K.bezetting(klanten), onderdelen: K.ONDERDELEN });
       }
       case "opslaan": {
         const inv = b.klant || {};
@@ -59,6 +60,9 @@ module.exports = async function handler(req, res) {
           voornaam: K.tekst(inv.voornaam, 60),
           achternaam: K.tekst(inv.achternaam, 80),
           email: K.tekst(inv.email, 254),
+          telefoon: K.schoonTelefoon(inv.telefoon),
+          functie: K.tekst(inv.functie, 120),
+          bedrijf: K.tekst(inv.bedrijf, 120),
           aankomst: d(inv.aankomst),
           vertrek: d(inv.vertrek),
           ophaaltijd: t(inv.ophaaltijd),
@@ -66,8 +70,27 @@ module.exports = async function handler(req, res) {
           terugtijd: t(inv.terugtijd),
           intake: { link: /^https:\/\//.test(inv.intake?.link || "") ? K.tekst(inv.intake.link, 500) : "", ingevuld: !!inv.intake?.ingevuld },
           paklijst: String(inv.paklijst || "").split("\n").map((s) => K.tekst(s, 120)).filter(Boolean).slice(0, 30).join("\n"),
+          onderdelen: Object.fromEntries(Object.keys(K.ONDERDELEN).map((n) => [n, !!inv.onderdelen?.[n]])),
+          sportkeuring: { ontvangen: !!inv.sportkeuring?.ontvangen },
+          // Welke periodes deze klant mag kiezen. Leeg = alle (ook periodes die je later toevoegt).
+          periodesAanbod: await (async () => {
+            const alle = (await K.leesPeriodes()).map((x) => x.id);
+            const aan = alle.filter((id) => inv.aanbod?.[id] === true);
+            return aan.length === alle.length ? [] : aan;
+          })(),
           sessies: [0, 1, 2].map((i) => ({ datum: d(inv.sessies?.[i]?.datum), tijd: t(inv.sessies?.[i]?.tijd), waar: K.tekst(inv.sessies?.[i]?.waar, 120) })),
         });
+        // Periode: Stephen kan hem kiezen, wissen of bevestigen. Aankomst en vertrek volgen de periode.
+        const pid = String(inv.periode?.id || "");
+        if (!pid) k.periode = null;
+        else {
+          const p = (await K.leesPeriodes()).find((x) => x.id === pid);
+          if (p && k.periode?.id !== p.id) {
+            k.periode = { id: p.id, start: p.start, eind: p.eind, gekozen: new Date().toISOString(), door: "stephen" };
+            k.aankomst = p.start; k.vertrek = p.eind;
+          }
+          if (k.periode) k.periode.bevestigd = !!inv.periode?.bevestigd;
+        }
         const f = inv.factuur || {};
         // Factuurgegevens van de klant: alleen overschrijven als Stephen ze in het formulier heeft aangepast,
         // zodat gegevens die de klant intussen zelf heeft ingevuld niet verloren gaan.
@@ -100,7 +123,64 @@ module.exports = async function handler(req, res) {
           await K.redis("SET", `link:${k.token}`, k.id);
           await K.redis("SADD", "klanten", k.id);
         }
-        return res.status(200).json({ ok: true, klant: k });
+        return res.status(200).json({ ok: true, klant: { ...k, onderdelen: K.onderdelen(k) } });
+      }
+      case "aanmeldingen": {
+        return res.status(200).json({ aanmeldingen: await K.alleAanmeldingen(), dagen: K.AANMELDING_DAGEN_AFGEWEZEN });
+      }
+      case "aanmeldingStatus": {
+        const a = await K.aanmeldingOpId(b.id);
+        if (!a) return res.status(404).json({ fout: "Aanmelding niet gevonden." });
+        if (!["nieuw", "intake", "afgewezen"].includes(b.status)) return res.status(400).json({ fout: "Onbekende status." });
+        a.status = b.status;
+        if (b.status === "intake") {
+          const i = b.intake || {};
+          a.intake = { datum: K.geldigeDatum(i.datum) ? i.datum : "", tijd: /^\d{2}:\d{2}$/.test(i.tijd || "") ? i.tijd : "", waar: K.tekst(i.waar, 200) };
+        }
+        a.notitie = K.tekst(b.notitie ?? a.notitie, 1000);
+        // Afgewezen: na 30 dagen automatisch gewist (AVG). Terugdraaien haalt die termijn weg.
+        await K.bewaarAanmelding(a, b.status === "afgewezen" ? K.AANMELDING_DAGEN_AFGEWEZEN : 0);
+        return res.status(200).json({ ok: true, aanmelding: a });
+      }
+      case "aanmeldingWeg": {
+        await K.redis("DEL", `aanmelding:${String(b.id).replace(/[^a-f0-9]/g, "")}`);
+        await K.redis("SREM", "aanmeldingen", String(b.id));
+        return res.status(200).json({ ok: true });
+      }
+      case "naarKlant": {
+        const a = await K.aanmeldingOpId(b.id);
+        if (!a) return res.status(404).json({ fout: "Aanmelding niet gevonden." });
+        const v = a.velden || {};
+        const naam = [v.voornaam, v.achternaam].filter(Boolean).join(" ");
+        const k = {
+          id: K.nieuwId(), token: K.nieuwToken(), aangemaakt: new Date().toISOString(),
+          voornaam: v.voornaam || "", achternaam: v.achternaam || "", email: v.email || "", telefoon: v.telefoon || "",
+          functie: v.functie || "", bedrijf: v.bedrijf || "", leeftijd: v.leeftijd || "",
+          aanmelding: { ontvangen: a.ontvangen, antwoorden: a.antwoorden || [], intake: a.intake || null, notitie: a.notitie || "" },
+          factuur: { soort: v.bedrijf ? "bedrijf" : "particulier", bedrijf: v.bedrijf || "", tav: naam },
+          onderdelen: Object.fromEntries(Object.entries(K.ONDERDELEN).map(([n, d]) => [n, n === "periode" ? true : d.standaard])),
+        };
+        await K.bewaarKlant(k);
+        await K.redis("SET", `link:${k.token}`, k.id);
+        await K.redis("SADD", "klanten", k.id);
+        // De aanmelding zelf is nu overbodig: alles staat bij de klant.
+        await K.redis("DEL", `aanmelding:${a.id}`);
+        await K.redis("SREM", "aanmeldingen", a.id);
+        return res.status(200).json({ ok: true, klant: { ...k, onderdelen: K.onderdelen(k) } });
+      }
+      case "periodes": {
+        const lijst = K.schonePeriodes(b.periodes);
+        await K.redis("SET", "periodes", JSON.stringify(lijst));
+        // Data van een periode aangepast? Dan schuiven de klanten in die periode mee.
+        for (const k of await K.alleKlanten()) {
+          const p = k.periode && lijst.find((x) => x.id === k.periode.id);
+          if (p && (p.start !== k.periode.start || p.eind !== k.periode.eind)) {
+            Object.assign(k.periode, { start: p.start, eind: p.eind });
+            k.aankomst = p.start; k.vertrek = p.eind;
+            await K.bewaarKlant(k);
+          }
+        }
+        return res.status(200).json({ ok: true, periodes: lijst });
       }
       case "factuur": {
         const k = await K.klantOpId(b.id);
