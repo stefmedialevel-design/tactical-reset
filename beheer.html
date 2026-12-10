@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/klant.css?v=5">
-  <link rel="stylesheet" href="css/beheer.css?v=11">
+  <link rel="stylesheet" href="css/beheer.css?v=12">
 </head>
 <body>
 <header class="kp-top"><div class="kp-wrap kp-wrap--breed">
@@ -172,7 +172,7 @@
       </fieldset>
 
       <fieldset data-motivatieblok hidden><legend>Aanmelding en motivatie</legend>
-        <p class="kp-klein" style="margin:0">Alleen voor jou. De klant ziet dit niet.</p>
+        <p class="kp-klein" style="margin:0">De motivatie vult de klant zelf in op zijn pagina. De antwoorden uit de aanmelding en je notitie ziet alleen jij.</p>
         <dl class="bh-antwoorden" data-motivatie></dl>
       </fieldset>
 
@@ -212,6 +212,7 @@
       <fieldset><legend>Factuur</legend>
         <p class="kp-klein" style="margin:0">De klant vult zijn factuurgegevens zelf in op zijn pagina. Daarna krijgt de factuur vanzelf een nummer en datum, en kan de klant hem als PDF downloaden. Jij kunt alles hier aanvullen of aanpassen.</p>
         <p class="bh-status" data-factuurstatus></p>
+        <p class="bh-status" data-molliestatus></p>
         <div class="bh-rij3">
           <label class="kp-veld">Factuurnummer<input name="factuur.nummer" maxlength="40" placeholder="Automatisch"></label>
           <label class="kp-veld">Factuurdatum<input name="factuur.datum" type="date"></label>
@@ -245,6 +246,7 @@
         <p class="kp-klein" style="margin:0">Heb je een online vragenlijst voor de intake, bijvoorbeeld een Google Formulier of Typeform? Plak de link hier. De klant ziet dan de taak "Intakevragenlijst invullen" met een knop. Vink "Ingevuld" aan zodra je de antwoorden hebt. Laat je het leeg, dan verschijnt deze taak niet.</p>
         <label class="kp-veld">Link naar je online vragenlijst (optioneel)<input name="intake.link" type="url" placeholder="https://forms.gle/..."></label>
         <label class="bh-vink"><input type="checkbox" name="intake.ingevuld"> De klant heeft de vragenlijst ingevuld</label>
+        <label class="kp-veld">Samenvatting van de intake (ziet de klant op zijn pagina)<textarea name="intake.samenvatting" rows="6" maxlength="4000" placeholder="Wat we bespraken, doelen voor de week, afspraken..."></textarea></label>
       </fieldset>
 
       <fieldset><legend>Sportkeuring</legend>
@@ -275,6 +277,6 @@
     </div>
   </section>
 </main>
-<script src="js/beheer.js?v=11" defer></script>
+<script src="js/beheer.js?v=12" defer></script>
 </body>
 </html>

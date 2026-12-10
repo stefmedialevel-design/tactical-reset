@@ -132,6 +132,8 @@ const ip = (req) => String(req.headers["x-forwarded-for"] || "").split(",")[0].t
 
 /* ---------- Diversen ---------- */
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+// Langere tekst met alinea's (motivatie, samenvatting): regeleinden blijven, de rest wordt opgeschoond.
+const langeTekst = (v, max = 1000) => String(v ?? "").replace(/\r\n?/g, "\n").replace(/[^\S\n]+/g, " ").replace(/\n{3,}/g, "\n\n").trim().slice(0, max);
 const tekst = (v, max = 200) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 const leesBody = (req) => (typeof req.body === "string" ? (() => { try { return JSON.parse(req.body); } catch { return {}; } })() : req.body || {});
 
@@ -162,15 +164,15 @@ const CONTACT = {
 
 
 /* ---------- Onderdelen per klant (aan/uit in beheer) ---------- */
-// Volgorde = volgorde in het portaal. Klanten van vóór deze schakelaars houden wat ze al zagen.
+// Volgorde = volgorde op de pagina van de klant. Klanten van vóór deze schakelaars houden wat ze al zagen.
 const ONDERDELEN = {
-  gegevens: { naam: "Jouw gegevens", uitleg: "Naam, e-mail en telefoon, die de klant zelf kan controleren en aanpassen.", standaard: true },
+  gegevens: { naam: "Jouw gegevens en motivatie", uitleg: "Naam, e-mail en telefoon, plus een verplichte motivatie (max. 1000 tekens) die je ook hier in beheer ziet.", standaard: true },
+  intake: { naam: "Intake", uitleg: "Je samenvatting van het intakegesprek, en eventueel een knop naar je online vragenlijst.", standaard: true },
   periode: { naam: "Periode kiezen", uitleg: "De klant kiest zelf een van je periodes. Aankomst en vertrek worden dan automatisch ingevuld.", standaard: false },
-  intake: { naam: "Intakeformulier", uitleg: "Taak met een knop naar je online vragenlijst (link hieronder bij Intake).", standaard: true },
-  vlucht: { naam: "Vluchtgegevens doorgeven", uitleg: "De klant vult zelf zijn heen- en terugvlucht in. Verschijnt zodra de data bekend zijn.", standaard: true },
-  sportkeuring: { naam: "Sportkeuring", uitleg: "Taak met je brief voor de sportarts om te downloaden. De klant mailt je het advies.", standaard: false },
+  sportkeuring: { naam: "Sportkeuring", uitleg: "Je brief voor de sportarts om te downloaden. De klant mailt je het advies.", standaard: false },
   paklijst: { naam: "Paklijst", uitleg: "Afvinklijst op de pagina, ook te downloaden als PDF.", standaard: true },
   factuur: { naam: "Factuur", uitleg: "Factuurgegevens invullen, online betalen en de PDF downloaden.", standaard: true },
+  vlucht: { naam: "Vluchtgegevens", uitleg: "De klant vult zelf zijn heen- en terugvlucht in, met de ophaalinfo erbij. Verschijnt zodra de data bekend zijn.", standaard: true },
   nazorg: { naam: "Nazorgsessies", uitleg: "De 3 sessies na de reset, zodra je ze hebt ingepland.", standaard: true },
 };
 function onderdelen(k) {
@@ -234,6 +236,7 @@ async function alleAanmeldingen() {
 const schoonTelefoon = (v) => tekst(v, 30).replace(/[^\d+ ()-]/g, "");
 
 module.exports = {
+  langeTekst,
   aanmeldingOpId, bewaarAanmelding, alleAanmeldingen, AANMELDING_DAGEN_AFGEWEZEN, schoonTelefoon,
   ONDERDELEN, onderdelen, leesPeriodes, schonePeriodes, bezetting, alleKlanten,
   redis, nieuwToken, nieuwId, geldigToken, klantOpId, klantOpToken, bewaarKlant, STANDAARD_PAKLIJST,

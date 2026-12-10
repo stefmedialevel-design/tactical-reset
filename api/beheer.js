@@ -6,6 +6,7 @@
 const K = require("./_lib/kern");
 const F = require("./_lib/factuur");
 const B = require("./_lib/backup");
+const M = require("./_lib/mollie");
 
 const MAX_PDF = 3 * 1024 * 1024; // 3 MB
 
@@ -45,7 +46,8 @@ module.exports = async function handler(req, res) {
         const jaar = K.vandaag().slice(0, 4);
         const volgendNummer = F.volgendNummer(klanten, jaar, await F.teller(K, jaar));
         const periodes = await K.leesPeriodes();
-        return res.status(200).json({ klanten, paklijst: K.STANDAARD_PAKLIJST, volgendNummer, prijs: F.PRIJS_STANDAARD, periodes, bezetting: K.bezetting(klanten), onderdelen: K.ONDERDELEN });
+        return res.status(200).json({ klanten, paklijst: K.STANDAARD_PAKLIJST, volgendNummer, prijs: F.PRIJS_STANDAARD, periodes, bezetting: K.bezetting(klanten), onderdelen: K.ONDERDELEN,
+          mollie: M.aan() ? (M.testmodus() ? "test" : "live") : (process.env.MOLLIE_API_KEY ? "ongeldig" : "uit") });
       }
       case "opslaan": {
         const inv = b.klant || {};
@@ -68,7 +70,7 @@ module.exports = async function handler(req, res) {
           ophaaltijd: t(inv.ophaaltijd),
           ophaalplek: K.tekst(inv.ophaalplek, 160),
           terugtijd: t(inv.terugtijd),
-          intake: { link: /^https:\/\//.test(inv.intake?.link || "") ? K.tekst(inv.intake.link, 500) : "", ingevuld: !!inv.intake?.ingevuld },
+          intake: { link: /^https:\/\//.test(inv.intake?.link || "") ? K.tekst(inv.intake.link, 500) : "", ingevuld: !!inv.intake?.ingevuld, samenvatting: K.langeTekst(inv.intake?.samenvatting, 4000) },
           paklijst: String(inv.paklijst || "").split("\n").map((s) => K.tekst(s, 120)).filter(Boolean).slice(0, 30).join("\n"),
           onderdelen: Object.fromEntries(Object.keys(K.ONDERDELEN).map((n) => [n, !!inv.onderdelen?.[n]])),
           sportkeuring: { ontvangen: !!inv.sportkeuring?.ontvangen },

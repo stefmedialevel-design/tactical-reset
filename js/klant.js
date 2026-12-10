@@ -92,4 +92,11 @@
     });
     toon(nu);
   });
+
+  // Tekenteller bij de motivatie
+  document.querySelectorAll("[data-teller]").forEach(function (veld) {
+    var stand = veld.parentNode.querySelector("[data-tellerstand]");
+    function tel() { stand.textContent = veld.value.length + " / " + veld.maxLength; }
+    veld.addEventListener("input", tel); tel();
+  });
 })();
