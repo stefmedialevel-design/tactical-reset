@@ -2,7 +2,7 @@
   Online betalen met Mollie. Werkt alleen als MOLLIE_API_KEY in Vercel staat
   (test_... voor testbetalingen, live_... voor echt). Zonder sleutel blijft alleen overmaken/betaallink over.
 */
-const SLEUTEL = process.env.MOLLIE_API_KEY || "";
+const SLEUTEL = (process.env.MOLLIE_API_KEY || "").trim(); // spaties of een regeleinde bij het plakken negeren
 const API = process.env.MOLLIE_API_URL || "https://api.mollie.com/v2";
 const aan = () => /^(test|live)_\w{20,}$/.test(SLEUTEL);
 const testmodus = () => SLEUTEL.startsWith("test_");

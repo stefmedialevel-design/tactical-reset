@@ -5,7 +5,7 @@
   var form = $("[data-form]");
   var huidig = null;        // de klant die open staat
   var standaardPak = "", volgendNummer = "";
-  var DELEN = {}, periodes = [], bezetting = {};
+  var DELEN = {}, periodes = [], bezetting = {}, mollie = "";
 
   function toon(naam) {
     if (naam !== "statistieken") stopVerversen();
@@ -50,6 +50,7 @@
       standaardPak = d.paklijst;
       volgendNummer = d.volgendNummer;
       DELEN = d.onderdelen || {};
+      mollie = d.mollie || "";
       periodes = d.periodes || [];
       bezetting = d.bezetting || {};
       tekenOnderdelen();
@@ -113,8 +114,15 @@
     });
     vulPeriodeKeuze(k);
     var mot = k && k.aanmelding;
-    $("[data-motivatieblok]").hidden = !mot;
-    if (mot) $("[data-motivatie]").innerHTML = antwoordenHtml(mot);
+    var eigen = k && k.motivatie;
+    $("[data-motivatieblok]").hidden = !mot && !eigen;
+    $("[data-motivatie]").innerHTML = (eigen ? "<div><dt>Motivatie (door de klant ingevuld)</dt><dd>" + esc(k.motivatie) + "</dd></div>" : (k ? "<div><dt>Motivatie</dt><dd>Nog niet ingevuld door de klant.</dd></div>" : "")) + (mot ? antwoordenHtml(mot) : "");
+    $("[data-molliestatus]").textContent = {
+      test: "Online betalen: Mollie staat aan in testmodus. De knop Betaal nu verschijnt zodra de factuur een nummer heeft.",
+      live: "Online betalen: Mollie staat aan (echte betalingen). De knop Betaal nu verschijnt zodra de factuur een nummer heeft.",
+      ongeldig: "Online betalen: MOLLIE_API_KEY staat in Vercel, maar klopt niet. Hij moet beginnen met test_ of live_. Plak hem opnieuw en klik op Redeploy.",
+      uit: "Online betalen: Mollie staat uit. Zet MOLLIE_API_KEY in Vercel (Production) en klik op Redeploy."
+    }[mollie] || "";
     veld("factuur.nummer").placeholder = "Automatisch (" + volgendNummer + ")";
     rekenTotaal();
   }

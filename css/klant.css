@@ -155,3 +155,13 @@ input[type=date]::-webkit-calendar-picker-indicator, input[type=time]::-webkit-c
 @media (max-width: 30rem) { .kp-contact--groot { grid-template-columns:1fr; } }
 .kp-melding--rust { margin-top:1rem; padding:.8rem 1rem; border-left:2px solid var(--gold); color:#fff; }
 .kp-mollie { margin:0 0 .4rem; }
+/* Stappen */
+.kp-stap h2 { display:flex; align-items:center; gap:.7rem; }
+.kp-stapnr { display:inline-flex; align-items:center; justify-content:center; width:1.7rem; height:1.7rem; border:1px solid var(--line-s); border-radius:50%; font-size:.8rem; letter-spacing:0; color:var(--gold); }
+.kp-stap.is-klaar .kp-stapnr { background:var(--gold); border-color:var(--gold); color:var(--ink); }
+.kp-afgerond { margin-left:auto; font-size:.7rem; letter-spacing:.14em; color:var(--muted); }
+.kp-afgerond::before { content:"✓ "; color:var(--gold); }
+.kp-motivatie, .kp-samenvatting { white-space:pre-line; }
+.kp-samenvatting { padding:1rem 1.1rem; border-left:2px solid var(--gold); background:var(--ink-2); color:#fff; line-height:1.6; }
+.kp-teller { display:block; text-align:right; color:var(--muted); font:400 .8rem/1.4 var(--ff-b); letter-spacing:0; text-transform:none; }
+.kp-velden textarea { resize:vertical; min-height:8rem; }
