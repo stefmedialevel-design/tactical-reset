@@ -344,6 +344,7 @@
     $("[data-uonderwerp]").value = "Uitnodiging intakegesprek The Tactical RESET";
     $("[data-utekst]").value = uitnodigingTekst;
     $("[data-uvoorbeeldblok]").hidden = true;
+    $("[data-umelding]").textContent = "";
     $("[data-intake]").hidden = !mailAan;
     $("[data-ustatus]").textContent = i.uitgenodigd
       ? "Uitnodiging verstuurd op " + new Date(i.uitgenodigd).toLocaleString("nl-NL", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }) + ". Opnieuw versturen kan, bijvoorbeeld na een nieuw tijdstip."
@@ -360,6 +361,16 @@
     return api(Object.assign({ actie: "aanmeldingStatus", id: aanmelding.id, status: status, notitie: $("[data-anotitie]").value }, extra || {}))
       .then(function (d) { aanmelding = d.aanmelding; return d; });
   }
+  // Meldingen bij de uitnodiging direct onder de knoppen, zodat je ze ziet
+  function umelding(t) { var el = $("[data-umelding]"); el.textContent = t || ""; if (t) el.scrollIntoView({ block: "nearest", behavior: "smooth" }); }
+  function compleet() {
+    var d = $("[data-idatum]"), t = $("[data-itijd]");
+    if (d.value && t.value) return true;
+    umelding("Vul eerst een datum en tijd in voor de intake.");
+    (d.value ? t : d).reportValidity();
+    (d.value ? t : d).focus();
+    return false;
+  }
   function intakeVelden() {
     return { datum: $("[data-idatum]").value, tijd: $("[data-itijd]").value, waar: $("[data-iwaar]").value.trim() };
   }
@@ -368,30 +379,38 @@
   }
   $("[data-uvoorbeeld]").addEventListener("click", function () {
     var i = intakeVelden();
-    if (!i.datum || !i.tijd) return melding("aanmelding", "Vul een datum en tijd in.");
-    melding("aanmelding", "");
+    if (!compleet()) return;
+    umelding("");
     uitnodigingVraag(false).then(function (d) {
       $("[data-uaan]").textContent = "Aan: " + (d.aan || "geen e-mailadres") + " · Onderwerp: " + d.onderwerp + (kopieNaar ? " · Kopie naar " + kopieNaar : "");
       $("[data-uframe]").srcdoc = d.html;
       $("[data-uvoorbeeldblok]").hidden = false;
-    }).catch(function (e) { melding("aanmelding", e.message); });
+    }).catch(function (e) { umelding(e.message); });
   });
   $("[data-intake]").addEventListener("click", function () {
     var i = intakeVelden();
-    if (!i.datum || !i.tijd) return melding("aanmelding", "Vul een datum en tijd in.");
+    if (!compleet()) return;
     var v = aanmelding.velden || {};
-    if (!confirm("Uitnodiging versturen naar " + (v.email || "?") + "?")) return;
-    var knop = $("[data-intake]"); knop.disabled = true;
-    melding("aanmelding", "Versturen...");
+    var knop = $("[data-intake]");
+    // Twee keer klikken in plaats van een pop-up: die blokkeren sommige browsers stilletjes.
+    if (!knop.dataset.zeker) {
+      knop.dataset.zeker = "1"; knop.textContent = "Klik nogmaals om te versturen";
+      umelding("De uitnodiging gaat naar " + (v.email || "?") + ". Klik nogmaals op de knop om te versturen.");
+      setTimeout(function () { delete knop.dataset.zeker; knop.textContent = "Verstuur uitnodiging"; }, 8000);
+      return;
+    }
+    delete knop.dataset.zeker; knop.textContent = "Verstuur uitnodiging";
+    knop.disabled = true;
+    umelding("Versturen...");
     uitnodigingVraag(true).then(function (d) {
       aanmelding = d.aanmelding;
       openAanmelding(aanmelding);
-      melding("aanmelding", "Uitnodiging verstuurd naar " + (v.email || "") + (kopieNaar ? ". Een kopie staat in je mailbox (" + kopieNaar + ")." : "."));
-    }).catch(function (e) { melding("aanmelding", e.message); }).then(function () { knop.disabled = false; });
+      umelding("Uitnodiging verstuurd naar " + (v.email || "") + (kopieNaar ? ". Een kopie staat in je mailbox (" + kopieNaar + ")." : "."));
+    }).catch(function (e) { umelding(e.message); }).then(function () { knop.disabled = false; });
   });
   $("[data-intakemailto]").addEventListener("click", function () {
     var i = intakeVelden();
-    if (!i.datum || !i.tijd) return melding("aanmelding", "Vul een datum en tijd in.");
+    if (!compleet()) return;
     zetStatus("intake", { intake: i }).then(function () {
       var v = aanmelding.velden;
       var wanneer = new Date(i.datum + "T12:00:00").toLocaleDateString("nl-NL", { weekday: "long", day: "numeric", month: "long" }) + " om " + i.tijd + " uur";
@@ -399,8 +418,8 @@
       mailto(v.email, $("[data-uonderwerp]").value,
         "Hoi " + v.voornaam + ",\n\n" + [delen[0], "Datum: " + wanneer + (i.waar ? "\nWaar: " + i.waar : "")].concat(delen.slice(1)).join("\n\n") + "\n\nStephen");
       openAanmelding(aanmelding);
-      melding("aanmelding", "Intake staat gepland. Je mailprogramma opent met de uitnodiging.");
-    }).catch(function (e) { melding("aanmelding", e.message); });
+      umelding("Intake staat gepland. Je mailprogramma opent met de uitnodiging.");
+    }).catch(function (e) { umelding(e.message); });
   });
   $("[data-afwijzen]").addEventListener("click", function () {
     if (!confirm("Aanmelding afwijzen? De gegevens worden na " + aanmeldDagen + " dagen automatisch gewist.")) return;
