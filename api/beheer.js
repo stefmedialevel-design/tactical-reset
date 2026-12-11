@@ -7,6 +7,7 @@ const K = require("./_lib/kern");
 const F = require("./_lib/factuur");
 const B = require("./_lib/backup");
 const M = require("./_lib/mollie");
+const Mail = require("./_lib/mail");
 
 const MAX_PDF = 3 * 1024 * 1024; // 3 MB
 
@@ -47,6 +48,7 @@ module.exports = async function handler(req, res) {
         const volgendNummer = F.volgendNummer(klanten, jaar, await F.teller(K, jaar));
         const periodes = await K.leesPeriodes();
         return res.status(200).json({ klanten, paklijst: K.STANDAARD_PAKLIJST, volgendNummer, prijs: F.PRIJS_STANDAARD, periodes, bezetting: K.bezetting(klanten), onderdelen: K.ONDERDELEN, intakevragen: K.STANDAARD_INTAKEVRAGEN,
+          mail: Mail.aan() ? "aan" : "uit", uitnodigingTekst: Mail.STANDAARD_UITNODIGING, kopieNaar: Mail.REPLY_TO,
           mollie: M.aan() ? (M.testmodus() ? "test" : "live") : (process.env.MOLLIE_API_KEY ? "ongeldig" : "uit") });
       }
       case "opslaan": {
@@ -159,6 +161,26 @@ module.exports = async function handler(req, res) {
         a.notitie = K.tekst(b.notitie ?? a.notitie, 1000);
         // Afgewezen: na 30 dagen automatisch gewist (AVG). Terugdraaien haalt die termijn weg.
         await K.bewaarAanmelding(a, b.status === "afgewezen" ? K.AANMELDING_DAGEN_AFGEWEZEN : 0);
+        return res.status(200).json({ ok: true, aanmelding: a });
+      }
+      case "uitnodiging": {
+        // Intake-uitnodiging in huisstijl: eerst voorbeeld (versturen=false), dan versturen.
+        const a = await K.aanmeldingOpId(b.id);
+        if (!a) return res.status(404).json({ fout: "Aanmelding niet gevonden." });
+        const v = a.velden || {}, i = b.intake || {};
+        if (!K.geldigeDatum(i.datum) || !/^\d{2}:\d{2}$/.test(i.tijd || "")) return res.status(400).json({ fout: "Vul een datum en tijd in." });
+        const mail = Mail.uitnodiging({
+          naam: K.tekst(v.voornaam, 60), datumTekst: K.datumLang(i.datum), tijd: i.tijd, waar: K.tekst(i.waar, 200),
+          tekst: K.langeTekst(b.tekst, 3000) || Mail.STANDAARD_UITNODIGING, onderwerp: K.tekst(b.onderwerp, 150),
+        });
+        if (!b.versturen) return res.status(200).json({ ok: true, ...mail, aan: v.email || "" });
+        if (!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(v.email || "")) return res.status(400).json({ fout: "Deze aanmelding heeft geen geldig e-mailadres." });
+        try { await Mail.verstuur({ aan: v.email, onderwerp: mail.onderwerp, html: mail.html, text: mail.text }); }
+        catch (e) { return res.status(502).json({ fout: e.message }); }
+        a.status = "intake";
+        a.intake = { datum: i.datum, tijd: i.tijd, waar: K.tekst(i.waar, 200), uitgenodigd: new Date().toISOString() };
+        a.notitie = K.tekst(b.notitie ?? a.notitie, 1000);
+        await K.bewaarAanmelding(a, 0);
         return res.status(200).json({ ok: true, aanmelding: a });
       }
       case "aanmeldingWeg": {
