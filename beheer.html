@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/klant.css?v=5">
-  <link rel="stylesheet" href="css/beheer.css?v=15">
+  <link rel="stylesheet" href="css/beheer.css?v=16">
 </head>
 <body>
 <header class="kp-top"><div class="kp-wrap kp-wrap--breed">
@@ -138,8 +138,8 @@
 
     <fieldset><legend>Stap 1. Intake plannen en uitnodigen</legend>
       <div class="bh-rij3">
-        <label class="kp-veld">Datum<input type="date" data-idatum></label>
-        <label class="kp-veld">Tijd<input type="time" data-itijd></label>
+        <label class="kp-veld">Datum<input type="date" data-idatum required></label>
+        <label class="kp-veld">Tijd<input type="time" data-itijd required></label>
         <label class="kp-veld">Waar<input maxlength="200" data-iwaar placeholder="Bijv. Teams-link, telefonisch of Tilburg"></label>
       </div>
       <label class="kp-veld">Onderwerp<input maxlength="150" data-uonderwerp></label>
@@ -149,11 +149,12 @@
         <button class="kp-knop kp-knop--rand" type="button" data-uvoorbeeld>Bekijk voorbeeld</button>
         <button class="kp-knop" type="button" data-intake>Verstuur uitnodiging</button>
       </div>
+      <p class="bh-status bh-status--melding" data-umelding role="status" aria-live="polite"></p>
       <div class="bh-voorbeeld" data-uvoorbeeldblok hidden>
         <p class="kp-klein" data-uaan></p>
         <iframe title="Voorbeeld van de uitnodiging" sandbox="" data-uframe></iframe>
       </div>
-      <button class="bh-tekstknop" type="button" data-intakemailto>Of plan alleen en open de uitnodiging in je eigen mailprogramma (zonder opmaak)</button>
+      <button class="bh-tekstknop" type="button" data-intakemailto>Of plan alleen en open de uitnodiging in je mailprogramma op deze computer (zonder opmaak, werkt niet met webmail)</button>
     </fieldset>
 
     <fieldset><legend>Stap 2. Na de intake</legend>
@@ -318,6 +319,6 @@
     </div>
   </section>
 </main>
-<script src="js/beheer.js?v=15" defer></script>
+<script src="js/beheer.js?v=16" defer></script>
 </body>
 </html>
