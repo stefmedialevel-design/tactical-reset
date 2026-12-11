@@ -295,6 +295,40 @@
       });
     }).catch(function (err) { melding("lijst", err.message); });
   }
+  /* ---------- Oudere aanmeldingen overzetten ---------- */
+  function importMelding(t) { $("[data-importmelding]").textContent = t || ""; }
+  function importVraag(opslaan) {
+    return api({ actie: "aanmeldingImport", tekst: $("[data-importtekst]").value, datum: $("[data-importdatum]").value, opslaan: opslaan });
+  }
+  function toonImport(d) {
+    var r = d.resultaat || [], nieuw = r.filter(function (x) { return !x.fout && !x.dubbel; }).length;
+    $("[data-importlijst]").innerHTML = r.map(function (x) {
+      if (x.fout) return '<li class="is-fout">Niet gelukt: ' + esc(x.fout) + "</li>";
+      return '<li class="' + (x.dubbel ? "is-dubbel" : "") + '"><strong>' + esc(x.naam) + "</strong> · " + esc(x.email) + (x.telefoon ? " · " + esc(x.telefoon) : "") +
+        " · " + x.antwoorden + (x.antwoorden === 1 ? " antwoord · " : " antwoorden · ") + esc(new Date(x.ontvangen).toLocaleDateString("nl-NL", { day: "numeric", month: "short", year: "numeric" })) +
+        (x.dubbel ? " · staat al in beheer, wordt overgeslagen" : "") + "</li>";
+    }).join("");
+    return nieuw;
+  }
+  $("[data-importcheck]").addEventListener("click", function () {
+    if (!$("[data-importtekst]").value.trim()) return importMelding("Plak eerst een mail of CSV.");
+    importVraag(false).then(function (d) {
+      var nieuw = toonImport(d);
+      $("[data-importok]").hidden = !nieuw;
+      $("[data-importok]").textContent = nieuw === 1 ? "1 aanmelding overzetten" : nieuw + " aanmeldingen overzetten";
+      importMelding(!d.resultaat.length ? "Ik herken hier geen aanmelding in. Kopieer vanaf \"Voornaam\" tot en met de laatste vraag." : nieuw ? "Klopt dit? Klik dan op overzetten." : "Niets nieuws om over te zetten.");
+    }).catch(function (e) { importMelding(e.message); });
+  });
+  $("[data-importok]").addEventListener("click", function () {
+    importVraag(true).then(function (d) {
+      var nieuw = toonImport(d);
+      $("[data-importok]").hidden = true;
+      $("[data-importtekst]").value = ""; $("[data-importdatum]").value = "";
+      importMelding(nieuw + (nieuw === 1 ? " aanmelding staat" : " aanmeldingen staan") + " nu bovenaan bij Aanmeldingen.");
+      laadAanmeldingen();
+    }).catch(function (e) { importMelding(e.message); });
+  });
+
   var mailAan = false, uitnodigingTekst = "", kopieNaar = "";
   function openAanmelding(a) {
     aanmelding = a;

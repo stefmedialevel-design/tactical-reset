@@ -221,6 +221,26 @@ async function aanmeldingOpId(id) {
   const s = await redis("GET", `aanmelding:${id}`);
   return s ? JSON.parse(s) : null;
 }
+// Velden die we los bewaren; de rest zijn de antwoorden op de vragen.
+const AANMELD_LOS = { Voornaam: "voornaam", Achternaam: "achternaam", email: "email", Telefoon: "telefoon", Functie: "functie", Bedrijf: "bedrijf", Leeftijd: "leeftijd" };
+const AANMELD_NEGEER = new Set(["_gotcha", "_subject", "Privacy akkoord"]);
+// [[naam, waarde], ...] uit het formulier → aanmelding, of null als voornaam of e-mail ontbreekt
+function maakAanmelding(paren, ontvangen) {
+  const velden = {}, antwoorden = [];
+  for (const paar of (Array.isArray(paren) ? paren : []).slice(0, 80)) {
+    if (!Array.isArray(paar)) continue;
+    const naam = tekst(paar[0], 80), waarde = String(paar[1] ?? "").trim().slice(0, 2000);
+    if (!naam || !waarde || AANMELD_NEGEER.has(naam)) continue;
+    if (AANMELD_LOS[naam]) { velden[AANMELD_LOS[naam]] = tekst(waarde, naam === "email" ? 254 : 120); continue; }
+    // Meerdere vinkjes bij dezelfde vraag samenvoegen
+    const vraag = naam.replace(/^\d+\.\s*/, "");
+    const bestaand = antwoorden.find((a) => a[0] === vraag);
+    if (bestaand) bestaand[1] += "\n" + waarde; else antwoorden.push([vraag, waarde]);
+  }
+  if (!velden.voornaam || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(velden.email || "")) return null;
+  velden.telefoon = schoonTelefoon(velden.telefoon);
+  return { id: nieuwId(), ontvangen: ontvangen || new Date().toISOString(), status: "nieuw", velden, antwoorden: antwoorden.slice(0, 40) };
+}
 async function bewaarAanmelding(a, ttlDagen) {
   a.gewijzigd = new Date().toISOString();
   if (ttlDagen) await redis("SET", `aanmelding:${a.id}`, JSON.stringify(a), "EX", ttlDagen * 86400);
@@ -264,7 +284,7 @@ function schoneIntakevragen(lijst) {
 module.exports = {
   keuringStatus, STANDAARD_INTAKEVRAGEN, schoneIntakevragen,
   langeTekst,
-  aanmeldingOpId, bewaarAanmelding, alleAanmeldingen, AANMELDING_DAGEN_AFGEWEZEN, schoonTelefoon,
+  aanmeldingOpId, bewaarAanmelding, maakAanmelding, alleAanmeldingen, AANMELDING_DAGEN_AFGEWEZEN, schoonTelefoon,
   ONDERDELEN, onderdelen, leesPeriodes, schonePeriodes, bezetting, alleKlanten,
   redis, nieuwToken, nieuwId, geldigToken, klantOpId, klantOpToken, bewaarKlant, STANDAARD_PAKLIJST,
   vandaag, uurNu, geldigeDatum, datumLang, datumKort, fase,
