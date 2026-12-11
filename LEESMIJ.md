@@ -119,3 +119,10 @@ Campagnes meten: gebruik links als `https://tacticalreset.nl/?bron=flyer`.
 **Aanmeldingen**: elke aanmelding via /aanmelden komt (naast de mail van Formspree) in /beheer onder Aanmeldingen. Daar plan je een intake (uitnodigingsmail opent in je mailprogramma), wijs je af (afwijzingsmail; gegevens worden na 30 dagen automatisch gewist) of maak je na de intake met één klik een klantportaal. Naam, e-mail, telefoon, functie en bedrijf gaan mee; de antwoorden en je notitie zie alleen jij.
 
 **Online betalen met Mollie**: zet in Vercel de variabele `MOLLIE_API_KEY` (Mollie Dashboard → Developers → API keys; begin met de sleutel die met `test_` begint) en klik op Redeploy. De klant ziet dan "Betaal nu" bij de factuur. Na betaling staat de factuur vanzelf op Betaald. Klaar om echt te ontvangen? Vervang de sleutel door de `live_`-sleutel en klik opnieuw op Redeploy. Zonder sleutel blijft overmaken (en een eventuele losse betaallink) werken zoals voorheen.
+
+## Advertentie-pixels (Meta en LinkedIn) en cookiebanner
+De Meta Pixel en de LinkedIn Insight Tag staan in `js/consent.js`. Ze laden pas nadat een bezoeker op **Accepteren** klikt.
+1. Vul bovenaan `js/consent.js` je nummers in: `META_PIXEL_ID` (Meta Events Manager) en `LINKEDIN_PARTNER_ID` (LinkedIn Campaign Manager → Insight Tag).
+2. Zolang beide leeg zijn, verschijnt er geen cookiebanner en wordt er niets geladen.
+3. Na een geslaagde aanmelding stuurt de site het signaal "Lead" naar Meta (en naar LinkedIn als `LINKEDIN_CONVERSION_ID` is ingevuld). Persoonsgegevens worden niet gedeeld.
+4. Bezoekers kunnen hun keuze wijzigen via "Cookie-instellingen" in de footer.
