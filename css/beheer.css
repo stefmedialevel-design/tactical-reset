@@ -130,3 +130,7 @@
 .bh-knoppen--links { justify-content:flex-start; }
 .bh-meer summary { cursor:pointer; color:var(--muted); }
 .bh-meer[open] summary { margin-bottom:.6rem; }
+
+/* Voorbeeld van een mail */
+.bh-voorbeeld { margin-top:1rem; }
+.bh-voorbeeld iframe { width:100%; height:44rem; border:1px solid var(--line); background:#0c0b09; }
