@@ -8,6 +8,7 @@ const F = require("./_lib/factuur");
 const B = require("./_lib/backup");
 const M = require("./_lib/mollie");
 const Mail = require("./_lib/mail");
+const Import = require("./_lib/import");
 
 const MAX_PDF = 3 * 1024 * 1024; // 3 MB
 
@@ -182,6 +183,26 @@ module.exports = async function handler(req, res) {
         a.notitie = K.tekst(b.notitie ?? a.notitie, 1000);
         await K.bewaarAanmelding(a, 0);
         return res.status(200).json({ ok: true, aanmelding: a });
+      }
+      case "aanmeldingImport": {
+        // Oude aanmeldingen uit een Formspree-mail of -export overzetten. Eerst voorbeeld, dan opslaan.
+        const gelezen = Import.lees(String(b.tekst || "").slice(0, 500000)).slice(0, 200);
+        const datum = K.geldigeDatum(b.datum) ? new Date(b.datum + "T12:00:00Z").toISOString() : "";
+        const bekend = new Set([...(await K.alleAanmeldingen()), ...(await K.alleKlanten())]
+          .map((x) => String((x.velden ? x.velden.email : x.email) || "").toLowerCase()).filter(Boolean));
+        const uitkomst = gelezen.map((g) => {
+          const a = K.maakAanmelding(g.paren, g.ontvangen || datum);
+          if (!a) return { fout: "Geen voornaam of geldig e-mailadres gevonden.", velden: Object.fromEntries(g.paren.slice(0, 3)) };
+          const dubbel = bekend.has(a.velden.email.toLowerCase());
+          bekend.add(a.velden.email.toLowerCase());
+          return { a, dubbel };
+        });
+        if (b.opslaan) {
+          for (const u of uitkomst) if (u.a && !u.dubbel) { await K.bewaarAanmelding(u.a); await K.redis("SADD", "aanmeldingen", u.a.id); }
+        }
+        return res.status(200).json({ ok: true, opgeslagen: !!b.opslaan, resultaat: uitkomst.map((u) => u.a
+          ? { naam: [u.a.velden.voornaam, u.a.velden.achternaam].filter(Boolean).join(" "), email: u.a.velden.email, telefoon: u.a.velden.telefoon, antwoorden: u.a.antwoorden.length, ontvangen: u.a.ontvangen, dubbel: u.dubbel }
+          : { fout: u.fout }) });
       }
       case "aanmeldingWeg": {
         await K.redis("DEL", `aanmelding:${String(b.id).replace(/[^a-f0-9]/g, "")}`);

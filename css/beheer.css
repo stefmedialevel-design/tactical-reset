@@ -134,3 +134,8 @@
 /* Voorbeeld van een mail */
 .bh-voorbeeld { margin-top:1rem; }
 .bh-voorbeeld iframe { width:100%; height:44rem; border:1px solid var(--line); background:#0c0b09; }
+
+/* Oudere aanmeldingen overzetten */
+.bh-importlijst { list-style:none; margin:1rem 0 0; padding:0; display:grid; gap:.5rem; }
+.bh-importlijst li { padding:.7rem 1rem; background:var(--ink-2); border-left:2px solid var(--gold); }
+.bh-importlijst li.is-dubbel, .bh-importlijst li.is-fout { border-left-color:var(--line-s); color:var(--muted); }

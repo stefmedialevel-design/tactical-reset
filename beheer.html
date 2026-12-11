@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/klant.css?v=5">
-  <link rel="stylesheet" href="css/beheer.css?v=14">
+  <link rel="stylesheet" href="css/beheer.css?v=15">
 </head>
 <body>
 <header class="kp-top"><div class="kp-wrap kp-wrap--breed">
@@ -49,6 +49,20 @@
     <h2 class="bh-tussenkop">Klanten</h2>
     <ul class="bh-lijst" data-lijst></ul>
     <p class="kp-klein">Verwijder een klant als de nazorg klaar is. Dan zijn alle gegevens en de link direct weg.</p>
+
+    <details class="bh-backup bh-import" data-importblok>
+      <summary>Oudere aanmeldingen overzetten (uit je mail)</summary>
+      <p class="kp-klein">Aanmeldingen van vóór 10 december staan alleen in je mail. Zet ze hier over, dan kun je ze afhandelen en uitnodigen zoals nieuwe aanmeldingen.</p>
+      <p class="kp-klein"><strong>Eén aanmelding:</strong> open de Formspree-mail in je webmail, selecteer alles vanaf "Voornaam" tot en met de laatste vraag, kopieer en plak het hieronder.<br><strong>Meerdere tegelijk:</strong> exporteer in Formspree de inzendingen als CSV, open het bestand, kopieer alles en plak het hieronder.</p>
+      <label class="kp-veld">Geplakte mail of CSV<textarea rows="8" data-importtekst placeholder="Voornaam: Jeroen&#10;Achternaam: de Vries&#10;email: jeroen@voorbeeld.nl&#10;..."></textarea></label>
+      <label class="kp-veld">Datum van de aanmelding (optioneel, voor een geplakte mail)<input type="date" data-importdatum></label>
+      <div class="bh-knoppen">
+        <button class="kp-knop kp-knop--rand" type="button" data-importcheck>Controleren</button>
+        <button class="kp-knop" type="button" data-importok hidden>Overzetten</button>
+      </div>
+      <ul class="bh-importlijst" data-importlijst></ul>
+      <p class="kp-melding" data-importmelding role="status"></p>
+    </details>
 
     <details class="bh-backup bh-periodes" data-periodeblok>
       <summary>Periodes (inschrijven)</summary>
@@ -304,6 +318,6 @@
     </div>
   </section>
 </main>
-<script src="js/beheer.js?v=14" defer></script>
+<script src="js/beheer.js?v=15" defer></script>
 </body>
 </html>
