@@ -65,7 +65,9 @@ input[type=checkbox] { width:1.2rem; height:1.2rem; accent-color:var(--gold); pa
 .kp-pak input:checked + span { color:var(--muted); text-decoration:line-through; }
 
 .kp-factuur { display:grid; grid-template-columns:1fr auto; gap:1rem 1.2rem; align-items:center; }
-.kp-factuur .kp-knop { grid-column:1 / -1; }
+.kp-factuur__knoppen { grid-column:1 / -1; display:flex; flex-wrap:wrap; gap:.6rem; }
+.kp-factuur__knoppen .kp-knop { flex:1 1 12rem; }
+.kp-factuur .kp-status { grid-column:1 / -1; justify-self:start; }
 .kp-status { font:700 .85rem/1 var(--ff-d); letter-spacing:.16em; text-transform:uppercase; padding:.5rem .75rem; border:1px solid var(--line-s); color:var(--gold-l); }
 .kp-status.is-betaald { background:var(--gold); border-color:var(--gold); color:var(--ink); }
 
@@ -165,3 +167,13 @@ input[type=date]::-webkit-calendar-picker-indicator, input[type=time]::-webkit-c
 .kp-samenvatting { padding:1rem 1.1rem; border-left:2px solid var(--gold); background:var(--ink-2); color:#fff; line-height:1.6; }
 .kp-teller { display:block; text-align:right; color:var(--muted); font:400 .8rem/1.4 var(--ff-b); letter-spacing:0; text-transform:none; }
 .kp-velden textarea { resize:vertical; min-height:8rem; }
+
+/* Intake: vragen en antwoorden */
+.kp-intake { margin:1.2rem 0 0; display:grid; gap:1rem; }
+.kp-intake div { padding-left:1rem; border-left:2px solid var(--line-s); }
+.kp-intake dt { font-weight:700; color:#fff; }
+.kp-intake dd { margin:.25rem 0 0; color:var(--muted); white-space:pre-line; }
+
+/* Sportkeuring: drie stappen */
+.kp-stappen { margin:0 0 1rem; padding-left:1.3rem; display:grid; gap:.45rem; color:var(--muted); }
+.kp-keuring { margin-top:1rem; }

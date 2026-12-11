@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/klant.css?v=5">
-  <link rel="stylesheet" href="css/beheer.css?v=12">
+  <link rel="stylesheet" href="css/beheer.css?v=13">
 </head>
 <body>
 <header class="kp-top"><div class="kp-wrap kp-wrap--breed">
@@ -171,9 +171,25 @@
         </div>
       </fieldset>
 
-      <fieldset data-motivatieblok hidden><legend>Aanmelding en motivatie</legend>
-        <p class="kp-klein" style="margin:0">De motivatie vult de klant zelf in op zijn pagina. De antwoorden uit de aanmelding en je notitie ziet alleen jij.</p>
+      <fieldset data-motivatieblok hidden><legend>Aanmelding</legend>
+        <p class="kp-klein" style="margin:0">De antwoorden uit het aanmeldformulier en je notitie. Dit ziet alleen jij.</p>
         <dl class="bh-antwoorden" data-motivatie></dl>
+      </fieldset>
+
+      <fieldset><legend>Intake</legend>
+        <p class="kp-klein" style="margin:0">Stel hier je intakevragen en vul tijdens of na het gesprek de antwoorden in. Je kunt eerst opslaan en later verder. Pas als je "Delen met de klant" aanvinkt, ziet de klant de vragen met antwoorden en je samenvatting op zijn pagina, onder zijn gegevens. Vragen zonder antwoord ziet de klant niet.</p>
+        <div class="bh-vragen" data-vragen></div>
+        <div class="bh-knoppen bh-knoppen--links">
+          <button class="kp-knop kp-knop--rand kp-knop--klein" type="button" data-vraagerbij>Vraag toevoegen</button>
+          <button class="kp-knop kp-knop--rand kp-knop--klein" type="button" data-standaardvragen>Standaardvragen invoegen</button>
+        </div>
+        <label class="kp-veld">Samenvatting en afspraken (optioneel)<textarea name="intake.samenvatting" rows="5" maxlength="4000" placeholder="Wat we bespraken, doelen voor de week, afspraken..."></textarea></label>
+        <label class="bh-vink"><input type="checkbox" name="intake.gedeeld"> Delen met de klant (zichtbaar op zijn pagina)</label>
+        <details class="bh-meer"><summary>Online vragenlijst (optioneel)</summary>
+          <p class="kp-klein">Werk je daarnaast met een Google Formulier of Typeform? Plak de link, dan krijgt de klant een knop. Vink "Ingevuld" aan zodra je de antwoorden hebt.</p>
+          <label class="kp-veld">Link naar je online vragenlijst<input name="intake.link" type="url" placeholder="https://forms.gle/..."></label>
+          <label class="bh-vink"><input type="checkbox" name="intake.ingevuld"> De klant heeft de vragenlijst ingevuld</label>
+        </details>
       </fieldset>
 
       <fieldset><legend>Wat ziet de klant?</legend>
@@ -196,15 +212,6 @@
           <label class="kp-veld">Ophaalplek<input name="ophaalplek" maxlength="160" placeholder="Aankomsthal, luchthaven Alicante-Elche (ALC)"></label>
           <label class="kp-veld">Vertrek<input name="vertrek" type="date"></label>
           <label class="kp-veld">Terugbrengen (tijd)<input name="terugtijd" type="time"></label>
-        </div>
-        <p class="kp-klein" style="margin:0">Vluchten vult de klant zelf in op zijn pagina. Hier zie je ze en kun je ze aanpassen.</p>
-        <div class="bh-rij3">
-          <label class="kp-veld">Heenvlucht<input name="vlucht.heenNr" maxlength="12" placeholder="Vluchtnummer"></label>
-          <label class="kp-veld">Datum heen<input name="vlucht.heenDatum" type="date"></label>
-          <label class="kp-veld">Landt om<input name="vlucht.heenTijd" type="time"></label>
-          <label class="kp-veld">Terugvlucht<input name="vlucht.terugNr" maxlength="12" placeholder="Vluchtnummer"></label>
-          <label class="kp-veld">Datum terug<input name="vlucht.terugDatum" type="date"></label>
-          <label class="kp-veld">Vertrekt om<input name="vlucht.terugTijd" type="time"></label>
         </div>
         <p class="kp-klein">Na de vertrekdatum wordt de pagina vanzelf een nazorgpagina.</p>
       </fieldset>
@@ -242,17 +249,26 @@
         </div>
       </fieldset>
 
-      <fieldset><legend>Intakevragenlijst</legend>
-        <p class="kp-klein" style="margin:0">Heb je een online vragenlijst voor de intake, bijvoorbeeld een Google Formulier of Typeform? Plak de link hier. De klant ziet dan de taak "Intakevragenlijst invullen" met een knop. Vink "Ingevuld" aan zodra je de antwoorden hebt. Laat je het leeg, dan verschijnt deze taak niet.</p>
-        <label class="kp-veld">Link naar je online vragenlijst (optioneel)<input name="intake.link" type="url" placeholder="https://forms.gle/..."></label>
-        <label class="bh-vink"><input type="checkbox" name="intake.ingevuld"> De klant heeft de vragenlijst ingevuld</label>
-        <label class="kp-veld">Samenvatting van de intake (ziet de klant op zijn pagina)<textarea name="intake.samenvatting" rows="6" maxlength="4000" placeholder="Wat we bespraken, doelen voor de week, afspraken..."></textarea></label>
+      <fieldset><legend>Sportkeuring</legend>
+        <p class="kp-klein" style="margin:0">De klant downloadt je brief "Verzoek sportmedische beoordeling", gaat naar een sportarts, mailt je het advies en klikt op zijn pagina op "Ik heb het advies gemaild". Dan staat hier "Advies gemaild door klant". Heb je het bekeken en is het goed, zet het dan op "Akkoord": pas dan staat de stap bij de klant op Klaar. Bewaar het medische advies zelf niet in dit portaal.</p>
+        <div class="bh-rij3">
+          <label class="kp-veld">Status<select name="sportkeuring.status"><option value="open">Open: klant moet nog naar de sportarts</option><option value="verstuurd">Advies gemaild door klant: nog bekijken</option><option value="akkoord">Akkoord: advies ontvangen en goed</option></select></label>
+        </div>
+        <p class="bh-status" data-keuringstatus></p>
+        <a class="bh-tekstknop" href="/downloads/verzoek-sportmedische-beoordeling.pdf" target="_blank" rel="noopener">Brief bekijken</a>
       </fieldset>
 
-      <fieldset><legend>Sportkeuring</legend>
-        <p class="kp-klein" style="margin:0">Staat "Sportkeuring" aan, dan downloadt de klant je brief "Verzoek sportmedische beoordeling", neemt hem mee naar een sportarts en mailt je het advies. Vink hieronder aan zodra je het hebt.</p>
-        <label class="bh-vink"><input type="checkbox" name="sportkeuring.ontvangen"> Ingevuld keuringsformulier ontvangen</label>
-        <a class="bh-tekstknop" href="/downloads/verzoek-sportmedische-beoordeling.pdf" target="_blank" rel="noopener">Brief bekijken</a>
+      <fieldset><legend>Vluchtgegevens</legend>
+        <p class="bh-status" data-vluchtstatus></p>
+        <p class="kp-klein" style="margin:0">De klant vult zijn vluchten zelf in op zijn pagina, ook als de periode nog niet vaststaat. Je kunt ze hier aanpassen.</p>
+        <div class="bh-rij3">
+          <label class="kp-veld">Heenvlucht<input name="vlucht.heenNr" maxlength="12" placeholder="Vluchtnummer"></label>
+          <label class="kp-veld">Datum heen<input name="vlucht.heenDatum" type="date"></label>
+          <label class="kp-veld">Landt om<input name="vlucht.heenTijd" type="time"></label>
+          <label class="kp-veld">Terugvlucht<input name="vlucht.terugNr" maxlength="12" placeholder="Vluchtnummer"></label>
+          <label class="kp-veld">Datum terug<input name="vlucht.terugDatum" type="date"></label>
+          <label class="kp-veld">Vertrekt om<input name="vlucht.terugTijd" type="time"></label>
+        </div>
       </fieldset>
 
       <fieldset><legend>Paklijst</legend>
@@ -277,6 +293,6 @@
     </div>
   </section>
 </main>
-<script src="js/beheer.js?v=12" defer></script>
+<script src="js/beheer.js?v=13" defer></script>
 </body>
 </html>

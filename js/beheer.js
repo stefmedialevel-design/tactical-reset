@@ -50,6 +50,7 @@
       standaardPak = d.paklijst;
       volgendNummer = d.volgendNummer;
       DELEN = d.onderdelen || {};
+      STANDAARDVRAGEN = d.intakevragen || [];
       mollie = d.mollie || "";
       periodes = d.periodes || [];
       bezetting = d.bezetting || {};
@@ -64,7 +65,7 @@
           '<span class="kp-sub">' + (k.aankomst ? datum(k.aankomst) + " tot " + datum(k.vertrek) : "Nog geen data") +
           " · " + (k.vlucht && k.vlucht.heenNr ? "vlucht " + esc(k.vlucht.heenNr) + " landt " + esc(k.vlucht.heenTijd) : "vlucht nog niet doorgegeven") +
           (k.onderdelen && k.onderdelen.periode && !k.periode ? " · kiest nog een periode" : "") +
-          (k.onderdelen && k.onderdelen.sportkeuring ? " · sportkeuring " + (k.sportkeuring && k.sportkeuring.ontvangen ? "ontvangen" : "open") : "") +
+          (k.onderdelen && k.onderdelen.sportkeuring ? " · sportkeuring " + ({ open: "open", verstuurd: "advies gemaild, nog bekijken", akkoord: "akkoord" }[k.sportkeuring && k.sportkeuring.status] || "open") : "") +
           " · factuur " + (!k.factuur || !k.factuur.nummer ? "wacht op gegevens" : k.factuur.betaald ? esc(k.factuur.nummer) + " betaald" : esc(k.factuur.nummer) + " open") + "</span></div>" +
           '<div class="bh-knoppen"><button class="kp-knop kp-knop--rand" type="button">Kopieer link</button><button class="kp-knop" type="button">Open</button></div>';
         var knoppen = li.querySelectorAll("button");
@@ -84,6 +85,39 @@
     });
   }
 
+  /* ---------- Intakevragen ---------- */
+  var STANDAARDVRAGEN = [];
+  var vragenBak = $("[data-vragen]");
+  function vraagRij(v) {
+    var rij = document.createElement("div");
+    rij.className = "bh-vraag";
+    rij.innerHTML = '<label class="kp-veld">Vraag<input data-v="vraag" maxlength="200"></label>' +
+      '<button class="bh-tekstknop" type="button" aria-label="Vraag verwijderen">Verwijderen</button>' +
+      '<label class="kp-veld">Antwoord<textarea data-v="antwoord" rows="2" maxlength="2000" placeholder="Antwoord van de klant, in je eigen woorden"></textarea></label>';
+    rij.querySelector("[data-v=vraag]").value = (v && v.vraag) || "";
+    rij.querySelector("[data-v=antwoord]").value = (v && v.antwoord) || "";
+    rij.querySelector("button").addEventListener("click", function () { rij.remove(); hernoem(); });
+    vragenBak.appendChild(rij);
+    return rij;
+  }
+  function hernoem() {
+    Array.prototype.forEach.call(vragenBak.querySelectorAll(".bh-vraag"), function (rij, i) {
+      rij.querySelector("[data-v=vraag]").name = "intake.vragen." + i + ".vraag";
+      rij.querySelector("[data-v=antwoord]").name = "intake.vragen." + i + ".antwoord";
+    });
+  }
+  function tekenVragen(lijst) {
+    vragenBak.innerHTML = "";
+    (lijst || []).forEach(vraagRij);
+    hernoem();
+  }
+  $("[data-vraagerbij]").addEventListener("click", function () { var r = vraagRij(); hernoem(); r.querySelector("input").focus(); });
+  $("[data-standaardvragen]").addEventListener("click", function () {
+    var al = Array.prototype.map.call(vragenBak.querySelectorAll("[data-v=vraag]"), function (i) { return i.value.trim(); });
+    STANDAARDVRAGEN.forEach(function (v) { if (al.indexOf(v) < 0) vraagRij({ vraag: v }); });
+    hernoem();
+  });
+
   /* ---------- Klant ---------- */
   function veld(naam) { return form.elements[naam]; }
   function waarde(k, pad) { return pad.split(".").reduce(function (o, p) { return o == null ? undefined : o[p]; }, k); }
@@ -99,6 +133,7 @@
   // Formulier vullen met de gegevens zoals ze opgeslagen zijn
   function vul(k) {
     form.reset();
+    tekenVragen(k && k.intake && k.intake.vragen);
     Array.prototype.forEach.call(form.elements, function (el) {
       if (!el.name) return;
       var v = k ? waarde(k, el.name) : undefined;
@@ -114,9 +149,13 @@
     });
     vulPeriodeKeuze(k);
     var mot = k && k.aanmelding;
-    var eigen = k && k.motivatie;
+    var eigen = k && k.motivatie; // van vóór december 2026, toen de klant nog een motivatie invulde
     $("[data-motivatieblok]").hidden = !mot && !eigen;
-    $("[data-motivatie]").innerHTML = (eigen ? "<div><dt>Motivatie (door de klant ingevuld)</dt><dd>" + esc(k.motivatie) + "</dd></div>" : (k ? "<div><dt>Motivatie</dt><dd>Nog niet ingevuld door de klant.</dd></div>" : "")) + (mot ? antwoordenHtml(mot) : "");
+    $("[data-motivatie]").innerHTML = (eigen ? "<div><dt>Motivatie (door de klant ingevuld)</dt><dd>" + esc(k.motivatie) + "</dd></div>" : "") + (mot ? antwoordenHtml(mot) : "");
+    var ks = k && k.sportkeuring || {};
+    $("[data-keuringstatus]").textContent = ks.status === "verstuurd" && ks.verstuurdOp ? "De klant meldde op " + datum(ks.verstuurdOp.slice(0, 10)) + " dat het advies gemaild is. Bekijk je mail en zet de status op Akkoord." : "";
+    var vl = k && k.vlucht || {};
+    $("[data-vluchtstatus]").textContent = !vl.heenNr ? "Nog geen vlucht doorgegeven." : vl.door === "klant" ? "Doorgegeven door de klant" + (vl.op ? " op " + datum(vl.op.slice(0, 10)) : "") + "." : "Ingevuld door jou.";
     $("[data-molliestatus]").textContent = {
       test: "Online betalen: Mollie staat aan in testmodus. De knop Betaal nu verschijnt zodra de factuur een nummer heeft.",
       live: "Online betalen: Mollie staat aan (echte betalingen). De knop Betaal nu verschijnt zodra de factuur een nummer heeft.",
@@ -175,7 +214,7 @@
 
   form.addEventListener("submit", function (e) {
     e.preventDefault();
-    var k = { id: huidig && huidig.id, vluchtOrigineel: (huidig && huidig.vlucht) || {}, gegevensOrigineel: (huidig && huidig.factuur) || {} };
+    var k = { id: huidig && huidig.id, vluchtOrigineel: (huidig && huidig.vlucht) || {}, gegevensOrigineel: (huidig && huidig.factuur) || {}, keuringOrigineel: (huidig && huidig.sportkeuring && huidig.sportkeuring.status) || "open", origineel: huidig || {} };
     Array.prototype.forEach.call(form.elements, function (el) {
       if (!el.name) return;
       var delen = el.name.split("."), doel = k;

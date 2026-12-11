@@ -4,6 +4,7 @@
     GET  &factuur=1   → de factuur als PDF
     GET  &paklijst=1  → de paklijst als PDF
     POST {formulier:"gegevens", voornaam, achternaam, email, telefoon}               → eigen gegevens aanpassen
+    POST {formulier:"sportkeuring"}                                                   → "ik heb het advies gemaild"
     POST {formulier:"betalen"}  (gewoon formulier)                                    → naar de betaalpagina van Mollie
     GET  &betaling=1  → terug van Mollie: status direct controleren
     POST {formulier:"periode", periode:<id>}                                         → periode kiezen
@@ -16,7 +17,7 @@ const F = require("./_lib/factuur");
 const M = require("./_lib/mollie");
 const { esc } = K;
 // Ophogen bij elke wijziging in css/klant.css of js/klant.js, zodat browsers de nieuwe versie laden.
-const VERSIE = "9";
+const VERSIE = "10";
 
 module.exports = async function handler(req, res) {
   K.priveHeaders(res);
@@ -57,9 +58,12 @@ module.exports = async function handler(req, res) {
         const voornaam = K.tekst(b.voornaam, 60), email = K.tekst(b.email, 254);
         if (!voornaam) return meld(400, "Vul je voornaam in.");
         if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return meld(400, "Vul een geldig e-mailadres in.");
-        const motivatie = K.langeTekst(b.motivatie, 1000);
-        if (!motivatie) return meld(400, "Vul je motivatie in (maximaal 1000 tekens).");
-        Object.assign(klant, { voornaam, achternaam: K.tekst(b.achternaam, 80), email, telefoon: K.schoonTelefoon(b.telefoon), motivatie, gegevensDoorKlant: new Date().toISOString() });
+        const telefoon = K.schoonTelefoon(b.telefoon);
+        if (!/\d{6,}/.test(telefoon.replace(/\D/g, ""))) return meld(400, "Vul je telefoonnummer in.");
+        Object.assign(klant, { voornaam, achternaam: K.tekst(b.achternaam, 80), email, telefoon, gegevensDoorKlant: new Date().toISOString() });
+      } else if (b.formulier === "sportkeuring") {
+        if (!K.onderdelen(klant).sportkeuring) return meld(403, "Dit onderdeel staat niet open.");
+        if (K.keuringStatus(klant) === "open") klant.sportkeuring = { ...(klant.sportkeuring || {}), status: "verstuurd", verstuurdOp: new Date().toISOString() };
       } else if (b.formulier === "periode") {
         if (!K.onderdelen(klant).periode) return meld(403, "Inschrijven staat voor jou nog niet open.");
         if (klant.periode?.bevestigd) return meld(409, "Je periode staat vast. Wil je toch wisselen? Mail of bel me even.");
@@ -83,7 +87,7 @@ module.exports = async function handler(req, res) {
         if (!K.onderdelen(klant).vlucht) return meld(403, "Vluchtgegevens doorgeven staat nog niet open.");
         const v = K.schoneVlucht(b, "klant");
         if (!K.vluchtCompleet(v)) return meld(400, "Vul het vluchtnummer, de datum en de landingstijd van je heenvlucht in.");
-        klant.vlucht = v;
+        klant.vlucht = { ...v, op: new Date().toISOString() };
       }
       await K.bewaarKlant(klant);
     } catch (e) {
@@ -212,38 +216,44 @@ function pagina(k, token, periodes = [], bezet = {}, betaalMelding = "") {
   const periodeOpen = o.periode && !k.periode?.bevestigd && voor;
   const stappen = []; // [titel, klaar (true/false/null), inhoud]
 
-  /* 1. Jouw gegevens en motivatie */
+  /* 1. Jouw gegevens */
   if (o.gegevens && voor) {
     const naamVol = [k.voornaam, k.achternaam].filter(Boolean).join(" ");
-    const heeftMotivatie = !!(k.motivatie || "").trim();
+    const compleet = !!(k.email && k.telefoon);
     const form = `<form class="kp-vlucht kp-gegevens" data-vlucht action="/k/${token}" method="post"><input type="hidden" name="formulier" value="gegevens">
         <div class="kp-velden">
           <label>Voornaam<input name="voornaam" maxlength="60" value="${esc(k.voornaam)}" autocomplete="given-name" required></label>
           <label>Achternaam<input name="achternaam" maxlength="80" value="${esc(k.achternaam)}" autocomplete="family-name"></label>
           <label>E-mail<input name="email" type="email" maxlength="254" value="${esc(k.email)}" autocomplete="email" required></label>
-          <label>Telefoon<input name="telefoon" type="tel" maxlength="30" value="${esc(k.telefoon)}" autocomplete="tel"></label>
-          <label class="kp-breed">Je motivatie <small>(verplicht, maximaal 1000 tekens)</small><textarea name="motivatie" rows="6" maxlength="1000" required data-teller placeholder="Waarom doe je mee, en wat wil je na de RESET anders doen?">${esc(k.motivatie || "")}</textarea><small class="kp-teller" data-tellerstand></small></label>
+          <label>Telefoon<input name="telefoon" type="tel" maxlength="30" value="${esc(k.telefoon)}" autocomplete="tel" required></label>
         </div>
         <button class="kp-knop" type="submit">Opslaan</button><p class="kp-melding" data-melding role="status"></p></form>`;
-    stappen.push(["Jouw gegevens", heeftMotivatie, heeftMotivatie
+    stappen.push(["Jouw gegevens", compleet, compleet
       ? `<dl class="kp-data">
       <div><dt>Naam</dt><dd>${esc(naamVol)}</dd></div>
-      <div><dt>E-mail</dt><dd>${esc(k.email || "–")}</dd></div>
-      <div><dt>Telefoon</dt><dd>${esc(k.telefoon || "–")}</dd></div>
-      <div><dt>Motivatie</dt><dd class="kp-motivatie">${esc(k.motivatie)}</dd></div>
+      <div><dt>E-mail</dt><dd>${esc(k.email)}</dd></div>
+      <div><dt>Telefoon</dt><dd>${esc(k.telefoon)}</dd></div>
     </dl>
     <details class="kp-wijzig"><summary>Wijzigen</summary>${form}</details>`
-      : `<p class="kp-sub" style="margin-top:0">Klopt alles? Vertel me daarnaast in een paar zinnen waarom je meedoet. Dat neem ik mee in de voorbereiding.</p>${form}`]);
+      : `<p class="kp-sub" style="margin-top:0">Klopt alles? Vul aan wat ontbreekt, dan kan ik je altijd bereiken.</p>${form}`]);
   }
 
-  /* 2. Intake */
-  const samenvatting = (intake.samenvatting || "").trim();
-  if (o.intake && voor && (samenvatting || intake.link || intake.ingevuld)) {
+  /* 2. Intake: vragen en antwoorden uit ons gesprek, zichtbaar zodra Stephen ze deelt */
+  if (o.intake && voor) {
+    const vragen = (intake.vragen || []).filter((v) => v.vraag && v.antwoord);
+    const samenvatting = (intake.samenvatting || "").trim();
+    const gedeeld = !!intake.gedeeld && (vragen.length || samenvatting);
+    const gepland = k.aanmelding?.intake?.datum && k.aanmelding.intake.datum >= K.vandaag() ? k.aanmelding.intake : null;
     let inhoud = "";
-    if (samenvatting) inhoud += `<div class="kp-samenvatting">${esc(samenvatting)}</div><p class="kp-klein">Samenvatting van ons intakegesprek. Klopt er iets niet? Laat het me weten.</p>`;
-    if (intake.link && !intake.ingevuld) inhoud += `<p class="kp-sub">Vul ook de intakevragenlijst in. Zo kan ik de week op jou afstemmen.</p><a class="kp-knop kp-knop--rand kp-knop--klein" href="${esc(intake.link)}" target="_blank" rel="noopener noreferrer">Vragenlijst openen</a>`;
-    else if (intake.ingevuld && !samenvatting) inhoud += `<p class="kp-sub" style="margin-top:0">Je intakevragenlijst is ontvangen. Dank je.</p>`;
-    stappen.push(["Intake", !!samenvatting || !!intake.ingevuld, inhoud]);
+    if (gedeeld) {
+      if (samenvatting) inhoud += `<div class="kp-samenvatting">${esc(samenvatting)}</div>`;
+      if (vragen.length) inhoud += `<dl class="kp-intake">${vragen.map((v) => `<div><dt>${esc(v.vraag)}</dt><dd>${esc(v.antwoord)}</dd></div>`).join("")}</dl>`;
+      inhoud += `<p class="kp-klein">Uit ons intakegesprek. Klopt er iets niet of wil je iets aanvullen? Laat het me weten.</p>`;
+    } else {
+      inhoud += `<p class="kp-sub" style="margin-top:0">${gepland ? `We spreken elkaar op ${esc(K.datumLang(gepland.datum))}${gepland.tijd ? ` om ${esc(gepland.tijd)} uur` : ""}${gepland.waar ? ` (${esc(gepland.waar)})` : ""}. ` : ""}Na ons intakegesprek zie je hier de belangrijkste punten terug.</p>`;
+    }
+    if (intake.link && !intake.ingevuld) inhoud += `<p class="kp-sub">Vul ook de online vragenlijst in.</p><a class="kp-knop kp-knop--rand kp-knop--klein" href="${esc(intake.link)}" target="_blank" rel="noopener noreferrer">Vragenlijst openen</a>`;
+    stappen.push(["Intake", !!gedeeld, inhoud]);
   }
 
   /* 3. Periode */
@@ -259,12 +269,22 @@ function pagina(k, token, periodes = [], bezet = {}, betaalMelding = "") {
     stappen.push([gekozen || !o.periode ? "Je periode" : "Kies je periode", heeftData, inhoud]);
   }
 
-  /* 4. Sportkeuring */
+  /* 4. Sportkeuring: open → verstuurd (klant) → akkoord (Stephen) */
   if (o.sportkeuring && voor) {
-    const ok = !!k.sportkeuring?.ontvangen;
-    stappen.push(["Sportkeuring", ok, ok ? `<p class="kp-sub" style="margin-top:0">Het advies van de sportarts is ontvangen. Dank je.</p>`
-      : `<p class="kp-sub" style="margin-top:0">Neem deze brief mee naar een sportarts. Mail me daarna zijn advies (een scan of foto is prima) via <a href="mailto:${esc(K.CONTACT.email)}">${esc(K.CONTACT.email)}</a>. Medische details blijven tussen jou en de arts.</p>
-      <a class="kp-knop kp-knop--rand kp-knop--klein" href="/downloads/verzoek-sportmedische-beoordeling.pdf" download>Download brief voor de sportarts (PDF)</a>`]);
+    const st = K.keuringStatus(k);
+    const mail = `<a href="mailto:${esc(K.CONTACT.email)}?subject=${encodeURIComponent("Advies sportarts " + [k.voornaam, k.achternaam].filter(Boolean).join(" "))}">${esc(K.CONTACT.email)}</a>`;
+    let inhoud;
+    if (st === "akkoord") inhoud = `<p class="kp-sub" style="margin-top:0">Ik heb het advies van de sportarts ontvangen en bekeken. Je bent er klaar voor.</p>`;
+    else if (st === "verstuurd") inhoud = `<p class="kp-sub" style="margin-top:0">Dank je. Ik bekijk het advies en zet deze stap op klaar zodra het rond is. Heb ik nog iets nodig, dan hoor je het van me.</p>`;
+    else inhoud = `<ol class="kp-stappen">
+        <li>Download de brief en neem hem mee naar een sportarts.</li>
+        <li>Mail het advies van de sportarts naar ${mail}. Een scan of foto is prima. Medische details blijven tussen jou en de arts.</li>
+        <li>Laat het me hieronder weten.</li>
+      </ol>
+      <a class="kp-knop kp-knop--rand kp-knop--klein" href="/downloads/verzoek-sportmedische-beoordeling.pdf" download>Download brief voor de sportarts (PDF)</a>
+      <form class="kp-vlucht kp-keuring" data-vlucht action="/k/${token}" method="post"><input type="hidden" name="formulier" value="sportkeuring">
+        <button class="kp-knop kp-knop--klein" type="submit">Ik heb het advies gemaild</button><p class="kp-melding" data-melding role="status"></p></form>`;
+    stappen.push(["Sportkeuring", st === "akkoord", inhoud]);
   }
 
   /* 5. Paklijst */
@@ -280,14 +300,20 @@ function pagina(k, token, periodes = [], bezet = {}, betaalMelding = "") {
     if (!heeftFactuur) {
       stappen.push(["Factuur", false, `<p class="kp-sub" style="margin-top:0">Op wiens naam komt de factuur? Daarna staat hij direct voor je klaar en kun je online betalen.</p>${factuurForm(k, token)}`]);
     } else {
-      const sub = [totaal, !fac.betaald && verval ? "betalen vóór " + esc(K.datumKort(verval)) : ""].filter(Boolean).join(" · ");
+      const sub = [totaal, fac.betaald ? "" : verval ? "openstaand, betalen vóór " + esc(K.datumKort(verval)) : "openstaand"].filter(Boolean).join(" · ");
+      const mollie = !fac.betaald && M.aan() && F.compleet(fac);
+      // De hoofdknop rechtsboven doet echt iets: direct naar Mollie, naar de betaallink, of naar de bankgegevens.
+      const actie = fac.betaald ? `<span class="kp-status is-betaald">Betaald</span>`
+        : mollie ? `<button class="kp-knop" type="submit" form="betaal-${esc(token)}">Betaal nu</button>`
+        : fac.betaallink ? `<a class="kp-knop" href="${esc(fac.betaallink)}" target="_blank" rel="noopener noreferrer">Betaal nu</a>`
+        : `<a class="kp-knop" href="#betalen">Betaalgegevens</a>`;
       const kopieer = (label, waarde) => `<div><dt>${label}</dt><dd><span>${esc(waarde)}</span><button type="button" class="kp-kopieer" data-kopieer="${esc(waarde)}">Kopieer</button></dd></div>`;
       const betalen = fac.betaald ? "" : `
-      <div class="kp-betalen">
+      <div class="kp-betalen" id="betalen">
         <p class="kp-betalen__kop">Zo betaal je</p>
-        ${M.aan() && F.compleet(fac) ? `<form action="/k/${token}" method="post" class="kp-mollie"><input type="hidden" name="formulier" value="betalen"><button class="kp-knop" type="submit">Betaal nu${totaal ? " " + esc(totaal) : ""}</button></form>
-          <p class="kp-klein">Veilig via Mollie met iDEAL, creditcard of Bancontact.${M.testmodus() ? " <strong>Testmodus:</strong> er wordt geen echt geld afgeschreven." : ""}</p><p class="kp-klein">Of maak het bedrag zelf over:</p>`
-        : fac.betaallink ? `<a class="kp-knop" href="${esc(fac.betaallink)}" target="_blank" rel="noopener noreferrer">Betaal nu${totaal ? " " + esc(totaal) : ""}</a><p class="kp-klein">Of maak het bedrag zelf over:</p>` : `<p class="kp-klein" style="margin-top:0">Maak het bedrag over naar:</p>`}
+        ${mollie ? `<form action="/k/${token}" method="post" class="kp-mollie" id="betaal-${esc(token)}"><input type="hidden" name="formulier" value="betalen"></form>
+          <p class="kp-klein" style="margin-top:0">Klik op <strong>Betaal nu</strong> en betaal veilig via Mollie met iDEAL, creditcard of Bancontact. Daarna kom je vanzelf hier terug en staat de factuur op betaald.${M.testmodus() ? " <strong>Testmodus:</strong> er wordt geen echt geld afgeschreven." : ""}</p><p class="kp-klein">Liever zelf overmaken? Dat kan ook:</p>`
+        : fac.betaallink ? `<p class="kp-klein" style="margin-top:0">Klik op <strong>Betaal nu</strong>, of maak het bedrag zelf over:</p>` : `<p class="kp-klein" style="margin-top:0">Maak het bedrag over naar:</p>`}
         <dl class="kp-bank">
           ${totaal ? kopieer("Bedrag", totaal.replace("€ ", "")) : ""}
           ${kopieer("IBAN", F.VAST.iban)}
@@ -297,19 +323,18 @@ function pagina(k, token, periodes = [], bezet = {}, betaalMelding = "") {
       </div>`;
       stappen.push(["Factuur", !!fac.betaald, `<div class="kp-factuur" id="factuur">
       <div><strong>${fac.nummer ? "Factuur " + esc(fac.nummer) : "Factuur"}</strong>${sub ? `<span class="kp-sub">${sub}</span>` : ""}</div>
-      <span class="kp-status ${fac.betaald ? "is-betaald" : ""}">${fac.betaald ? "Betaald" : "Open"}</span>
-      <a class="kp-knop kp-knop--rand" href="${factuurUrl}">Download PDF</a></div>${betalen}`]);
+      <div class="kp-factuur__knoppen">${actie}<a class="kp-knop kp-knop--rand" href="${factuurUrl}">Download PDF</a></div></div>${betalen}`]);
     }
   }
 
-  /* 7. Vluchtgegevens en ophalen */
-  if (o.vlucht && heeftData && f !== "nazorg") {
+  /* 7. Vluchtgegevens en ophalen (ook al te vullen voordat de periode vaststaat) */
+  if (o.vlucht && f !== "nazorg") {
     const rijen = [];
     if (vluchtKlaar) rijen.push(["Je vlucht", `${esc(vluchtRegel(vlucht.heenNr, vlucht.heenDatum, "landt", vlucht.heenTijd))}${vlucht.terugNr ? "<br>" + esc(vluchtRegel(vlucht.terugNr, vlucht.terugDatum, "vertrekt", vlucht.terugTijd)) : ""}`]);
-    rijen.push(["Ophalen", `${k.ophaaltijd ? esc(k.ophaaltijd) + " uur, " : vluchtKlaar ? `na je landing om ${esc(vlucht.heenTijd)} uur, ` : ""}${esc(k.ophaalplek || "Aankomsthal, luchthaven Alicante-Elche (ALC)")}<span class="kp-sub">Ik sta er als je landt.</span>`]);
+    if (heeftData || vluchtKlaar) rijen.push(["Ophalen", `${k.ophaaltijd ? esc(k.ophaaltijd) + " uur, " : vluchtKlaar ? `na je landing om ${esc(vlucht.heenTijd)} uur, ` : ""}${esc(k.ophaalplek || "Aankomsthal, luchthaven Alicante-Elche (ALC)")}<span class="kp-sub">Ik sta er als je landt.</span>`]);
     if (k.terugtijd) rijen.push(["Terugbrengen", `Om ${esc(k.terugtijd)} uur naar de luchthaven.`]);
-    stappen.push(["Vluchtgegevens", vluchtKlaar, `${vluchtKlaar ? "" : `<p class="kp-sub" style="margin-top:0">Geef je vlucht door, dan weet ik precies wanneer ik je ophaal.</p>`}
-      <dl class="kp-data">${rijen.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join("")}</dl>
+    stappen.push(["Vluchtgegevens", vluchtKlaar, `${vluchtKlaar ? "" : `<p class="kp-sub" style="margin-top:0">Heb je je vlucht naar Alicante geboekt? Vul hem hier in, dan weet ik precies wanneer ik je ophaal.</p>`}
+      ${rijen.length ? `<dl class="kp-data">${rijen.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join("")}</dl>` : ""}
       ${vluchtKlaar ? `<details class="kp-wijzig"><summary>Wijzigen</summary>${vluchtForm(k, token, "Opslaan")}</details>` : invullen(vluchtForm(k, token, "Doorgeven"))}`]);
   }
 
