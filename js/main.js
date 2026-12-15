@@ -229,6 +229,7 @@ function sendConfirmation(form) {
       sendConfirmation(form);
       saveCopy(form);
       meet("verstuurd");
+      if (window.trTrackLead) window.trTrackLead();
       form.hidden = true;
       const done = document.getElementById("form-done");
       done.classList.add("show");
