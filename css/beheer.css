@@ -133,7 +133,7 @@
 
 /* Voorbeeld van een mail */
 .bh-voorbeeld { margin-top:1rem; }
-.bh-voorbeeld iframe { width:100%; height:44rem; border:1px solid var(--line); background:#0c0b09; }
+.bh-voorbeeld iframe { width:100%; height:46rem; border:1px solid var(--line); background:#f4f1ea; }
 
 /* Oudere aanmeldingen overzetten */
 .bh-importlijst { list-style:none; margin:1rem 0 0; padding:0; display:grid; gap:.5rem; }
